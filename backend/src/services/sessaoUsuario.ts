@@ -19,7 +19,7 @@ export type UsuarioSessao = {
 const papelLabel: Record<string, string> = {
   administrador: 'Administrador',
   gestor_conteudo: 'Gestor de conteúdo',
-  colaborador: 'Colaborador',
+  colaborador: 'Aluno',
 }
 
 function iniciais(nome: string) {
@@ -45,7 +45,7 @@ export async function carregarUsuarioSessao(usuarioId: string): Promise<UsuarioS
     firstName: usuario.nome.split(' ').filter(Boolean)[0] ?? usuario.nome,
     email: usuario.email,
     role: usuario.papel,
-    jobTitle: usuario.cargo || papelLabel[usuario.papel] || 'Colaborador',
+    jobTitle: usuario.cargo || papelLabel[usuario.papel] || 'Aluno',
     sector: usuario.setor?.nome ?? '',
     initials: iniciais(usuario.nome),
     phone: usuario.telefone,

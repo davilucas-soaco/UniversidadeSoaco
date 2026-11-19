@@ -447,7 +447,6 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                 progress: stats.percent,
                 summary: stats.percent === 100 ? 'concluído' : `${stats.done}/${stats.total} etapas`,
               }}
-              next={stats.percent === 100 ? nextStep.course : null}
               certificateOf={(item) =>
                 item.id === course.id
                   ? certificate
@@ -470,7 +469,6 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                 }
                 navigate(`/aula/${item.id}`)
               }}
-              onNext={(courseId) => navigate(`/aula/${courseId}`)}
               onOpenTrail={() => navigate(`/trilha/${currentTrail.id}`)}
               onCertificate={setShownCertificate}
             >

@@ -46,7 +46,7 @@ const dashboardTour: OnboardingTourDefinition = {
       id: 'tabs',
       title: 'Menu lateral',
       description:
-        'Pelo menu à esquerda você acessa Dashboard, Meus Cursos e as áreas de administração. Perfil, ajuda e saída ficam no menu da sua conta, no topo.',
+        'Pelo menu à esquerda você acessa Dashboard e Meus Cursos. Quem administra a universidade também vê as áreas de gestão. Perfil, ajuda e saída ficam no menu da sua conta, no topo.',
       element: '#tour-collaborator-nav',
       position: 'right',
     },
@@ -416,7 +416,8 @@ const usersTour: OnboardingTourDefinition = {
     {
       id: 'new',
       title: 'Cadastrar colaborador',
-      description: 'Informe nome, e-mail de login, senha inicial, setor e classes. Os cursos chegam ao aluno por essas informações.',
+      description:
+        'Informe nome, e-mail, senha inicial e a permissão. Aluno vê Dashboard e Meus cursos; administrador destina cursos e gerencia o restante. Setor e classes definem para quem os cursos vão.',
       element: tour('users-new'),
       position: 'left',
     },
@@ -481,7 +482,8 @@ const generalTour: OnboardingTourDefinition = {
     {
       id: 'tabs',
       title: 'Menu lateral',
-      description: 'Pelo menu à esquerda você acessa Dashboard, Meus Cursos e as áreas de administração.',
+      description:
+        'Pelo menu à esquerda você acessa Dashboard e Meus Cursos. Quem administra a universidade também vê as áreas de gestão.',
       element: '#tour-collaborator-nav',
       position: 'right',
     },

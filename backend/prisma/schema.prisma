@@ -12,7 +12,7 @@ datasource db {
 
 // ─── Pessoas e organização ───────────────────────────────────────────────────
 
-/// papel: administrador | gestor_conteudo | colaborador
+/// papel: administrador | colaborador (aluno) | gestor_conteudo (permissão anterior)
 model Usuario {
   id                String    @id @default(cuid())
   nome              String
@@ -127,6 +127,8 @@ model Curso {
   capaCor       String   @default("navy") @map("capa_cor")
   capaIcone     String   @default("book") @map("capa_icone")
   capaImagem    String?  @map("capa_imagem")
+  /// true = imagem enviada na edição do curso. false = miniatura do primeiro vídeo.
+  capaPersonalizada Boolean @default(false) @map("capa_personalizada")
   instrutorId   String?  @map("instrutor_id")
   /// JSON com a lista de objetivos (string[])
   objetivos     String   @default("[]")

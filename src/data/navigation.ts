@@ -19,6 +19,15 @@ export function navForRole(items: NavItem[], role: UserRole) {
   return items.filter((item) => !item.roles || item.roles.includes(role))
 }
 
+/** Aluno acessa a plataforma; gestão de usuários e configurações é só do administrador. */
+export function canAccessPath(path: string, role: UserRole) {
+  if (path.startsWith('/admin/colaboradores') || path.startsWith('/admin/configuracoes')) {
+    return role === 'administrador'
+  }
+  if (path.startsWith('/admin')) return MANAGERS.includes(role)
+  return true
+}
+
 export const mainNav: NavItem[] = [...collaboratorNav, ...adminNav]
 
 export const pageMeta: Record<string, { title: string; subtitle: string }> = {
@@ -56,7 +65,7 @@ export const pageMeta: Record<string, { title: string; subtitle: string }> = {
   },
   '/admin/colaboradores': {
     title: 'Colaboradores',
-    subtitle: 'Cadastre alunos e defina setor e classes de cada um.',
+    subtitle: 'Cadastre alunos e administradores e defina a permissão de cada um.',
   },
   '/admin/indicadores': {
     title: 'Indicadores',

@@ -42,7 +42,10 @@ type YouTubePlayer = {
   mute(): void
   unMute(): void
   setPlaybackRate(rate: number): void
-  loadVideoById(options: { videoId: string; startSeconds: number }): void
+  loadVideoById(options: { videoId: string; startSeconds: number; suggestedQuality?: string }): void
+  getPlayerState(): number
+  getIframe(): HTMLIFrameElement
+  setSize(width: number, height: number): void
   loadModule(name: string): void
   getOption(module: string, option: string): unknown
   setOption(module: string, option: string, value: unknown): void
@@ -61,6 +64,7 @@ type VimeoPlayer = {
   getTextTracks(): Promise<VimeoTextTrack[]>
   enableTextTrack(language: string, kind?: string): Promise<unknown>
   disableTextTrack(): Promise<void>
+  setQuality(quality: string): Promise<unknown>
   on(event: string, callback: (data: { seconds?: number; duration?: number; percent?: number }) => void): void
   destroy(): Promise<void>
 }
@@ -176,6 +180,20 @@ const MIN_QUALITY_HEIGHT = 480
 /** Quando o player não informa as qualidades do vídeo (Vimeo), oferece as mais comuns. */
 const FALLBACK_LEVELS = ['hd1080', 'hd720', 'large']
 
+/** Ids aceitos por player.setQuality no Vimeo. */
+const VIMEO_QUALITY: Record<string, string> = {
+  auto: 'auto',
+  highres: '4k',
+  hd2160: '4k',
+  hd1440: '2k',
+  hd1080: '1080p',
+  hd720: '720p',
+  large: '540p',
+  medium: '360p',
+  small: '240p',
+  tiny: '240p',
+}
+
 function sortLevels(levels: string[]) {
   return levels
     .filter((level) => level in QUALITY_LEVELS && QUALITY_LEVELS[level].height >= MIN_QUALITY_HEIGHT)
@@ -247,6 +265,9 @@ export function PlatformVideoPlayer({
   const [track, setTrack] = useState<string | null>(null)
   /** 'auto' ou uma chave de QUALITY_LEVELS. */
   const [quality, setQuality] = useState('auto')
+  const qualityRef = useRef(quality)
+  qualityRef.current = quality
+  const skipQualityReload = useRef(true)
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 })
   const [menu, setMenu] = useState<Menu | null>(null)
   const [hover, setHover] = useState<{ x: number; time: number; width: number } | null>(null)
@@ -305,6 +326,7 @@ export function PlatformVideoPlayer({
           if (life.disposed || !window.YT) return
           const desired = { rate: 1, volume: 100, muted: false, track: null as string | null }
           let reapply = false
+          let resume = true
           const readTracks = () => {
             const active = player.getOption('captions', 'track') as { languageCode?: string } | undefined
             if (active?.languageCode && desired.track === null && !captionsChosenRef.current) {
@@ -371,6 +393,7 @@ export function PlatformVideoPlayer({
                     player.loadModule('captions')
                     player.setOption('captions', 'track', { languageCode: desired.track })
                   }
+                  if (!resume) player.pauseVideo()
                 }
                 if (playing) {
                   // As faixas de legenda só aparecem depois que o vídeo começa.
@@ -409,8 +432,24 @@ export function PlatformVideoPlayer({
               player.setOption('captions', 'track', id ? { languageCode: id } : {})
             },
             reload: () => {
+              const host = hostRef.current
+              const iframe = player.getIframe()
+              iframe.style.width = '100%'
+              iframe.style.height = '100%'
+              if (host && host.clientWidth > 0 && host.clientHeight > 0) {
+                player.setSize(Math.round(host.clientWidth), Math.round(host.clientHeight))
+              }
+              const level = qualityRef.current
+              const start = player.getCurrentTime() || 0
+              resume = player.getPlayerState() === YT_PLAYING
               reapply = true
-              player.loadVideoById({ videoId: info.id, startSeconds: player.getCurrentTime() || 0 })
+              window.requestAnimationFrame(() => {
+                player.loadVideoById({
+                  videoId: info.id,
+                  startSeconds: start,
+                  suggestedQuality: level === 'auto' ? 'default' : level,
+                })
+              })
             },
             destroy: () => player.destroy(),
           }
@@ -456,8 +495,10 @@ export function PlatformVideoPlayer({
               const [language, kind] = id.split('|')
               void player.enableTextTrack(language, kind).catch(() => undefined)
             },
-            // O Vimeo troca de qualidade pelo tamanho do player sem precisar recarregar.
-            reload: () => undefined,
+            reload: () => {
+              const qualityId = VIMEO_QUALITY[qualityRef.current] ?? 'auto'
+              void player.setQuality(qualityId).catch(() => undefined)
+            },
             destroy: () => void player.destroy(),
           }
         })
@@ -472,6 +513,23 @@ export function PlatformVideoPlayer({
       host.replaceChildren()
     }
   }, [info.embedUrl, info.id, info.provider, title])
+
+  useEffect(() => {
+    if (skipQualityReload.current) {
+      skipQualityReload.current = false
+      return
+    }
+    let cancelled = false
+    const frame = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (!cancelled) controlsRef.current?.reload()
+      })
+    })
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(frame)
+    }
+  }, [quality])
 
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current)
@@ -526,8 +584,6 @@ export function PlatformVideoPlayer({
   const chooseQuality = (level: string) => {
     setQuality(level)
     setMenu(null)
-    // O novo tamanho do player precisa estar na tela antes de recarregar no mesmo ponto.
-    if (state.playing) window.setTimeout(() => controlsRef.current?.reload(), 200)
   }
 
   const toggleCaptions = () => {

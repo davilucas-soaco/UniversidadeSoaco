@@ -3,7 +3,6 @@ import {
   Bell,
   ChevronDown,
   CircleHelp,
-  FlaskConical,
   GraduationCap,
   LogOut,
   Menu,
@@ -12,8 +11,6 @@ import {
 import { notifications } from '@/data/activity'
 import { tourForPath } from '@/data/onboarding'
 import { useAuth } from '@/context/AuthContext'
-import { useDemoMode } from '@/context/DemoModeContext'
-import { useFeedback } from '@/context/FeedbackContext'
 import { useLayout } from '@/context/LayoutContext'
 import { useOnboarding } from '@/context/OnboardingContext'
 import { useProfile } from '@/context/ProfileContext'
@@ -32,9 +29,7 @@ const toolButtonClass =
 
 export function Header() {
   const { openMobile } = useLayout()
-  const { showToast } = useFeedback()
   const { logout } = useAuth()
-  const { enabled: demo, toggle: toggleDemo } = useDemoMode()
   const { start } = useOnboarding()
   const { profile, initials, jobTitle, sector } = useProfile()
   const { isDark, setTheme } = useTheme()
@@ -64,28 +59,6 @@ export function Header() {
               onThemeChange={setTheme}
               aria-label={isDark ? 'Usar tema claro' : 'Usar tema escuro'}
             />
-          </Tooltip>
-
-          {/* TEMPORÁRIO: alterna os dados de demonstração (src/demo). */}
-          <Tooltip label={demo ? 'Desligar dados de demonstração' : 'Ver com dados de demonstração'} side="bottom-end">
-            <button
-              type="button"
-              aria-pressed={demo}
-              aria-label={demo ? 'Desligar dados de demonstração' : 'Ver com dados de demonstração'}
-              onClick={() => {
-                toggleDemo()
-                showToast(demo ? 'Mostrando os dados reais do banco.' : 'Mostrando dados de demonstração.')
-              }}
-              className={cn(
-                'soaco-press inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 font-display text-[11px] font-semibold tracking-wide uppercase',
-                demo
-                  ? 'bg-[var(--soaco-accent)] text-[var(--soaco-accent-ink)] shadow-sm'
-                  : 'border border-line text-muted hover:bg-fill hover:text-ink',
-              )}
-            >
-              <FlaskConical size={16} strokeWidth={1.8} />
-              <span className="hidden sm:inline">Demo</span>
-            </button>
           </Tooltip>
 
           <Tooltip label={`Ver tutorial · ${screenTour.label}`} side="bottom-end">

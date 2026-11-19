@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import path from 'node:path'
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
@@ -27,6 +28,31 @@ router.get(
     if (!/^[\w-]{6,20}$/.test(videoId)) return res.status(400).json({ error: 'Vídeo inválido.' })
     res.setHeader('Cache-Control', 'private, max-age=1800')
     res.json({ storyboard: await storyboardDoYoutube(videoId) })
+  }),
+)
+
+router.get(
+  '/:id/capa',
+  asyncHandler(async (req, res) => {
+    const curso = await prisma.curso.findUnique({ where: { id: req.params.id }, select: { capaImagem: true } })
+    if (!curso?.capaImagem) {
+      res.status(404).end()
+      return
+    }
+    if (/^https?:\/\//i.test(curso.capaImagem)) {
+      res.redirect(curso.capaImagem)
+      return
+    }
+    const caminho = caminhoUpload(curso.capaImagem)
+    if (!fs.existsSync(caminho)) {
+      res.status(404).end()
+      return
+    }
+    const extensao = path.extname(caminho).toLowerCase()
+    const mime = extensao === '.png' ? 'image/png' : extensao === '.webp' ? 'image/webp' : 'image/jpeg'
+    res.setHeader('Content-Type', mime)
+    res.setHeader('Cache-Control', 'private, max-age=3600')
+    fs.createReadStream(caminho).pipe(res)
   }),
 )
 

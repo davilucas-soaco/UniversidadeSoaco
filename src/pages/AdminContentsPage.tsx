@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ExternalLink, Layers, ListOrdered, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { AdminTrailsPanel } from '@/components/admin/AdminTrailsPanel'
-import { CourseCover } from '@/components/content/CourseCover'
+import { ResolvableCourseCover } from '@/components/content/CourseCover'
 import { PillTabs } from '@/components/ui/PillTabs'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -32,6 +32,10 @@ function audienceValues(course: AdminCourse) {
 
 function courseUnits(course: AdminCourse) {
   return course.stages.flatMap((stage) => (stage.children.length > 0 ? stage.children : [stage]))
+}
+
+function primeiroVideo(course: AdminCourse) {
+  return courseUnits(course).find((unit) => unit.kind === 'video' && unit.videoUrl)?.videoUrl ?? null
 }
 
 function contentValues(course: AdminCourse) {
@@ -95,20 +99,21 @@ export function AdminContentsPage() {
         key: 'title',
         header: 'Curso',
         filterValues: (course) => [course.title],
-        className: 'w-full max-w-0',
+        className: 'whitespace-nowrap',
         render: (course) => (
-          <div className="flex min-w-0 items-center gap-3">
-            <CourseCover
+          <div className="flex items-center gap-3">
+            <ResolvableCourseCover
               accent="navy"
-              icon={course.coverImage ? 'book' : 'clipboard'}
-              image={course.coverImage ?? undefined}
+              icon={course.coverImage || primeiroVideo(course) ? 'book' : 'clipboard'}
+              image={course.coverImage}
+              videoUrl={course.coverImage ? null : primeiroVideo(course)}
               title={course.title}
               compact
               className="h-11 w-20 shrink-0 rounded-lg"
             />
-            <div className="min-w-0">
-              <p className="truncate font-display text-sm font-semibold text-ink">{course.title}</p>
-              <p className="truncate text-[11px] text-muted">{course.category}</p>
+            <div>
+              <p className="font-display text-sm font-semibold whitespace-nowrap text-ink">{course.title}</p>
+              <p className="text-[11px] whitespace-nowrap text-muted">{course.category}</p>
             </div>
           </div>
         ),

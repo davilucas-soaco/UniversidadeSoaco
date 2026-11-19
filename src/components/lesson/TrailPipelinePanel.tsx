@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowRight, Check, ChevronRight, Lock, Milestone, Printer } from 'lucide-react'
+import { Check, ChevronRight, Lock, Milestone, Printer } from 'lucide-react'
 import type { CertificateData } from '@/lib/certificate'
 import { cn } from '@/lib/cn'
 import type { CourseStatus, LearnerTrail } from '@/types'
@@ -20,22 +20,18 @@ function statusText(status: CourseStatus, progress: number, locked: boolean) {
 export function TrailPipelinePanel({
   trail,
   current,
-  next,
   children,
   certificateOf,
   onOpenCourse,
-  onNext,
   onOpenTrail,
   onCertificate,
 }: {
   trail: LearnerTrail
   /** Estado ao vivo do curso aberto (a lista da trilha pode estar um passo atrás). */
   current: { id: string; status: CourseStatus; progress: number; summary: string }
-  next: { id: string; title: string } | null
   children: ReactNode
   certificateOf: (course: TrailCourse) => CertificateData | null
   onOpenCourse: (course: TrailCourse) => void
-  onNext: (courseId: string) => void
   onOpenTrail: () => void
   onCertificate: (data: CertificateData) => void
 }) {
@@ -146,19 +142,6 @@ export function TrailPipelinePanel({
                       className="soaco-press inline-flex w-fit items-center gap-1.5 rounded-lg border border-accent-2/40 bg-accent-2/10 px-3 py-1.5 font-display text-xs font-semibold text-accent-2 transition hover:bg-accent-2/20"
                     >
                       <Printer size={14} /> Imprimir certificado
-                    </button>
-                  ) : null}
-                  {isCurrent && done && next ? (
-                    <button
-                      type="button"
-                      onClick={() => onNext(next.id)}
-                      className="soaco-press mr-2 flex items-center gap-3 rounded-xl bg-accent px-3 py-2.5 text-left text-accent-ink shadow-lg shadow-accent/20 transition hover:bg-accent-strong"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-display text-xs font-semibold">Continuar para o próximo curso</span>
-                        <span className="block truncate text-[11px] opacity-85">{next.title}</span>
-                      </span>
-                      <ArrowRight size={16} className="shrink-0" />
                     </button>
                   ) : null}
                 </div>

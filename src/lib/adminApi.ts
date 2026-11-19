@@ -27,6 +27,11 @@ export const courseAdminApi = {
   update: (id: string, input: AdminCourseInput) =>
     api<{ course: AdminCourse; stageIds: Record<string, string> }>(`/admin/cursos/${id}`, { method: 'PUT', body: input }),
   remove: (id: string) => api(`/admin/cursos/${id}`, { method: 'DELETE' }),
+  uploadCover: (id: string, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return api<{ course: AdminCourse }>(`/admin/cursos/${id}/capa`, { method: 'POST', body: form }).then((data) => data.course)
+  },
   uploadStageDocuments: (id: string, stageId: string, files: File[]) => {
     const form = new FormData()
     for (const file of files) form.append('files', file)
@@ -56,6 +61,8 @@ export type UserInput = {
   name: string
   email: string
   password?: string
+  /** administrador gerencia a universidade; colaborador é o aluno. */
+  role: 'administrador' | 'colaborador' | 'gestor_conteudo'
   sectorId: number | null
   classIds: number[]
 }
@@ -63,7 +70,7 @@ export type UserInput = {
 export const adminApi = {
   listUsers: () => api<{ users: AdminUser[] }>('/admin/usuarios').then((data) => data.users),
   createUser: (input: UserInput & { password: string }) =>
-    api<{ user: AdminUser }>('/admin/usuarios', { method: 'POST', body: input }).then((data) => data.user),
+    api<{ user: AdminUser; emailWarning: string | null }>('/admin/usuarios', { method: 'POST', body: input }),
   updateUser: (id: string, input: Partial<UserInput> & { active?: boolean }) =>
     api<{ user: AdminUser }>(`/admin/usuarios/${id}`, { method: 'PATCH', body: input }).then((data) => data.user),
   deleteUser: (id: string) => api(`/admin/usuarios/${id}`, { method: 'DELETE' }),

@@ -212,6 +212,8 @@ export type AdminCourse = {
   /** Ao concluir, o colaborador recebe o certificado. */
   certificate: boolean
   coverImage: string | null
+  /** true quando a imagem foi enviada no cadastro. false = miniatura do vídeo. */
+  coverCustom: boolean
   stages: (AdminStage & { children: AdminStage[] })[]
   unitsCount: number
   audience: {
@@ -305,6 +307,8 @@ export type AdminCourseInput = {
   audience: { userIds: string[]; sectorIds: number[]; classIds: number[] }
   mandatory: boolean
   dueDate: string | null
+  /** custom mantém a imagem enviada. video usa a miniatura do primeiro vídeo. */
+  coverSource: 'custom' | 'video'
 }
 
 export type CourseAudienceOptions = {

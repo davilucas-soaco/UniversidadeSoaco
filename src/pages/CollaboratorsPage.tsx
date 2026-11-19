@@ -20,7 +20,7 @@ type Data = { users: AdminUser[]; sectors: Sector[]; classes: ClassGroup[] }
 const roleLabel: Record<AdminUser['role'], string> = {
   administrador: 'Administrador',
   gestor_conteudo: 'Gestor de conteúdo',
-  colaborador: 'Colaborador',
+  colaborador: 'Aluno',
 }
 
 const NO_SECTOR = '(Sem setor)'
@@ -91,10 +91,16 @@ export function CollaboratorsPage() {
   const saveUser = async (input: UserInput) => {
     if (modal.user) {
       replaceUser(await adminApi.updateUser(modal.user.id, input))
-      showToast(input.password ? 'Colaborador atualizado e senha redefinida.' : 'Colaborador atualizado.')
+      showToast(input.password ? 'Usuário atualizado e senha redefinida.' : 'Usuário atualizado.')
     } else {
-      replaceUser(await adminApi.createUser({ ...input, password: input.password ?? '' }))
-      showToast('Colaborador cadastrado. Ele troca a senha no primeiro acesso.')
+      const criado = await adminApi.createUser({ ...input, password: input.password ?? '' })
+      replaceUser(criado.user)
+      const perfil = input.role === 'administrador' ? 'Administrador' : 'Aluno'
+      showToast(
+        criado.emailWarning
+          ? `${perfil} cadastrado. O e-mail de acesso não saiu: ${criado.emailWarning}`
+          : `${perfil} cadastrado. O acesso foi enviado para ${input.email}.`,
+      )
     }
     closeModal()
   }
@@ -142,12 +148,29 @@ export function CollaboratorsPage() {
                 ) : null}
                 {user.id === me.id ? <span className="ml-1.5 text-[11px] font-semibold text-accent">(você)</span> : null}
               </p>
-              <p className="truncate text-xs text-muted">
-                {user.email}
-                {user.role !== 'colaborador' ? ` · ${roleLabel[user.role]}` : ''}
-              </p>
+              <p className="truncate text-xs text-muted">{user.email}</p>
             </div>
           </div>
+        ),
+      },
+      {
+        key: 'role',
+        header: 'Permissão',
+        filterValues: (user) => [roleLabel[user.role]],
+        className: 'whitespace-nowrap',
+        render: (user) => (
+          <span
+            className={cn(
+              'inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold',
+              user.role === 'administrador'
+                ? 'border-accent/30 bg-accent/10 text-accent'
+                : user.role === 'gestor_conteudo'
+                  ? 'border-line bg-fill text-ink'
+                  : 'border-line bg-surface text-muted',
+            )}
+          >
+            {roleLabel[user.role]}
+          </span>
         ),
       },
       {
@@ -251,8 +274,8 @@ export function CollaboratorsPage() {
           <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">Governança</p>
           <h1 className="mt-1 font-display text-[32px] leading-10 font-bold tracking-tight text-ink">Colaboradores</h1>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            Cadastre os alunos da Universidade e defina o setor e as classes de cada um. Os cursos chegam a eles por essas
-            informações.
+            Cadastre os usuários e escolha a permissão de cada um. Alunos veem Dashboard e Meus cursos; administradores
+            destinam os cursos e gerenciam o restante.
           </p>
         </div>
         <Button
@@ -261,7 +284,7 @@ export function CollaboratorsPage() {
           onClick={() => setModal({ open: true, user: null })}
           disabled={!data}
         >
-          Novo colaborador
+          Novo usuário
         </Button>
       </div>
 
@@ -296,10 +319,10 @@ export function CollaboratorsPage() {
               <EmptyState
                 icon={<Users size={26} />}
                 title="Nenhum colaborador cadastrado"
-                description="Cadastre o primeiro aluno informando nome, e-mail de login, senha inicial, setor e classes."
+                description="Cadastre o primeiro usuário com nome, e-mail, senha inicial e a permissão de aluno ou administrador."
                 action={
                   <Button icon={<UserPlus size={16} />} onClick={() => setModal({ open: true, user: null })}>
-                    Cadastrar colaborador
+                    Cadastrar usuário
                   </Button>
                 }
               />
@@ -310,12 +333,15 @@ export function CollaboratorsPage() {
                 rows={data.users}
                 columns={columns}
                 rowKey={(user) => user.id}
-                search={{ placeholder: 'Buscar por nome ou e-mail...', text: (user) => `${user.name} ${user.email}` }}
+                search={{
+                  placeholder: 'Buscar por nome, e-mail ou permissão...',
+                  text: (user) => `${user.name} ${user.email} ${roleLabel[user.role]}`,
+                }}
                 initialSort={{ key: 'name', direction: 'asc' }}
                 rowClassName={(user) => (user.active ? undefined : 'opacity-60')}
                 emptyMessage="Nenhum colaborador corresponde à busca e aos filtros."
                 itemLabel={{ singular: 'colaborador', plural: 'colaboradores' }}
-                minWidth="860px"
+                minWidth="980px"
               />
             </div>
           )}

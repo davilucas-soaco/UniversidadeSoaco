@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client'
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
+import { urlCapa } from '../utils/capaUrl.js'
 import { avisarNovosDestinatariosTrilha, destinatariosDaTrilha, novos } from '../services/notificacaoCursos.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
@@ -40,7 +41,9 @@ type TrilhaInput = z.infer<typeof trilhaSchema>
 const trilhaInclude = {
   cursos: {
     orderBy: { ordem: 'asc' },
-    include: { curso: { select: { id: true, titulo: true, categoria: true, cargaHoraria: true, capaImagem: true } } },
+    include: {
+      curso: { select: { id: true, titulo: true, categoria: true, cargaHoraria: true, capaImagem: true, atualizadoEm: true } },
+    },
   },
   alvos: {
     include: {
@@ -59,7 +62,7 @@ function toTrilhaAdmin(trilha: TrilhaAdmin) {
     title: curso.titulo,
     category: curso.categoria,
     durationHours: curso.cargaHoraria,
-    coverImage: curso.capaImagem,
+    coverImage: urlCapa(curso.id, curso.capaImagem, curso.atualizadoEm.getTime()),
   }))
   return {
     id: trilha.id,

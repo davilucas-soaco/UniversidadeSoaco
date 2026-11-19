@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '../config/prisma.js'
+import { urlCapa } from '../utils/capaUrl.js'
 import { etapaInclude, montarArvore, type EtapaComDocumentos } from './etapasCurso.js'
 import { provaParaAluno } from './provas.js'
 import { bloqueioDoCurso, bloqueiosDoUsuario, type BloqueioTrilha } from './trilhas.js'
@@ -205,7 +206,7 @@ function montarCurso(
     points: curso.pontos,
     status,
     progress,
-    cover: { accent: curso.capaCor, icon: curso.capaIcone, image: curso.capaImagem ?? '' },
+    cover: { accent: curso.capaCor, icon: curso.capaIcone, image: urlCapa(curso.id, curso.capaImagem, curso.atualizadoEm.getTime()) ?? '' },
     instructorId: curso.instrutorId ?? '',
     lessonsCount: etapas.length > 0 ? unidades : curso.modulos.reduce((total, modulo) => total + modulo._count.aulas, 0),
     moduleTitles: etapas.length > 0 ? etapas.map((etapa) => etapa.title) : curso.modulos.map((modulo) => modulo.titulo),

@@ -1,6 +1,6 @@
 import { prisma } from '../config/prisma.js'
 import { lerVideo, type VideoInfo } from '../utils/video.js'
-import { carregarArvore } from './etapasCurso.js'
+import { carregarArvore, unidadesDoCurso } from './etapasCurso.js'
 
 /**
  * Miniaturas abaixo deste tamanho são quadros lisos (vídeo que começa em tela preta) ou a imagem
@@ -56,6 +56,21 @@ export async function capaDosVideos(urls: (string | null | undefined)[]) {
     if (tamanho >= MINIATURA_MINIMA_BYTES) return miniatura
   }
   return primeira
+}
+
+/** Cursos sem capa cadastrada passam a usar a miniatura do primeiro vídeo, quando o provedor entrega uma. */
+export async function preencherCapasFaltantes() {
+  const cursos = await prisma.curso.findMany({
+    where: { capaPersonalizada: false, capaImagem: null },
+    select: { id: true, titulo: true },
+  })
+  for (const curso of cursos) {
+    const urls = unidadesDoCurso(await carregarArvore(curso.id)).map((etapa) => etapa.videoUrl)
+    const capa = await capaDosVideos(urls)
+    if (!capa) continue
+    await prisma.curso.update({ where: { id: curso.id }, data: { capaImagem: capa } })
+    console.log(`[capas] Capa do curso "${curso.titulo}" definida a partir do vídeo.`)
+  }
 }
 
 /** Refaz as capas gravadas com o serviço antigo de miniaturas do Vimeo (vumbnail), que não acha vídeos não listados. */

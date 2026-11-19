@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
 import { caminhoUpload, pastaDocumentosCurso, uploadsRoot } from '../config/uploads.js'
 import { capaDosVideos } from '../services/capaCurso.js'
+import { urlCapa } from '../utils/capaUrl.js'
 import { etapaInclude, montarArvore, unidadesDoCurso, type EtapaArvore } from '../services/etapasCurso.js'
 import { avisarNovosDestinatarios, destinatariosDoCurso, novos } from '../services/notificacaoCursos.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
@@ -47,6 +48,8 @@ const cursoSchema = z
       classIds: z.array(z.number().int().positive()).max(200).default([]),
     }),
     mandatory: z.boolean().default(false),
+    /** custom = manter a imagem enviada. video = miniatura do primeiro vídeo. */
+    coverSource: z.enum(['custom', 'video']).default('video'),
     dueDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'Prazo inválido.')
@@ -119,7 +122,8 @@ function toCursoAdmin(curso: CursoAdmin) {
     points: curso.pontos,
     sequential: curso.sequenciaObrigatoria,
     certificate: curso.geraCertificado,
-    coverImage: curso.capaImagem,
+    coverImage: urlCapa(curso.id, curso.capaImagem, curso.atualizadoEm.getTime()),
+    coverCustom: curso.capaPersonalizada,
     stages: arvore.map((etapa) => ({ ...toEtapaAdmin(etapa), children: etapa.filhas.map(toEtapaAdmin) })),
     unitsCount: unidadesDoCurso(arvore).length,
     audience: {
@@ -141,7 +145,7 @@ function urlsDosVideos(input: CursoInput) {
     .flatMap((etapa) => (etapa.kind === 'video' && etapa.videoUrl ? [etapa.videoUrl] : []))
 }
 
-function dadosCurso(input: CursoInput, capa: string | null) {
+function dadosCurso(input: CursoInput, capa: { capaImagem: string | null; capaPersonalizada: boolean }) {
   return {
     titulo: input.title,
     categoria: input.category,
@@ -154,9 +158,33 @@ function dadosCurso(input: CursoInput, capa: string | null) {
     videoUrl: null,
     videoProvedor: null,
     embedUrl: null,
-    capaImagem: capa,
+    capaImagem: capa.capaImagem,
+    capaPersonalizada: capa.capaPersonalizada,
     capaIcone: urlsDosVideos(input).some((url) => lerVideo(url)) ? 'book' : 'clipboard',
   }
+}
+
+function apagarCapaLocal(capa: string | null | undefined) {
+  if (!capa || /^https?:\/\//i.test(capa)) return
+  try {
+    fs.rmSync(caminhoUpload(capa), { force: true })
+  } catch {
+    // Arquivo já removido ou caminho antigo.
+  }
+}
+
+/** Capa cadastrada fica; sem ela, a imagem vem do primeiro vídeo do curso. */
+async function resolverCapa(cursoId: string | null, input: CursoInput) {
+  const automatica = await capaDosVideos(urlsDosVideos(input))
+  const atual = cursoId
+    ? await prisma.curso.findUnique({ where: { id: cursoId }, select: { capaImagem: true, capaPersonalizada: true } })
+    : null
+  const local = Boolean(atual?.capaPersonalizada && atual.capaImagem && !/^https?:\/\//i.test(atual.capaImagem))
+  if (input.coverSource === 'custom' && local && atual?.capaImagem) {
+    return { capaImagem: atual.capaImagem, capaPersonalizada: true }
+  }
+  if (local) apagarCapaLocal(atual?.capaImagem)
+  return { capaImagem: automatica, capaPersonalizada: false }
 }
 
 function dadosEtapa(etapa: EtapaInput | SubetapaInput, grupo: boolean) {
@@ -338,7 +366,7 @@ async function salvarCurso(req: Request, res: Response, cursoId: string | null) 
     return
   }
   const antes = cursoId ? await destinatariosDoCurso(cursoId) : new Set<string>()
-  const capa = await capaDosVideos(urlsDosVideos(input))
+  const capa = await resolverCapa(cursoId, input)
   try {
     const { curso, ids, arquivosRemovidos } = await prisma.$transaction(async (tx) => {
       const id = cursoId
@@ -386,6 +414,62 @@ router.delete(
       }
       throw error
     }
+  }),
+)
+
+// ─── Capa enviada pelo gestor ────────────────────────────────────────────────
+
+const EXTENSOES_CAPA = ['.jpg', '.jpeg', '.png', '.webp']
+const CAPA_MAXIMA_MB = 5
+
+const uploadCapa = multer({
+  storage: multer.diskStorage({
+    destination: (req, _file, cb) => cb(null, pastaDocumentosCurso(req.params.id)),
+    filename: (_req, file, cb) => cb(null, `capa-${randomUUID()}${path.extname(file.originalname).toLowerCase()}`),
+  }),
+  limits: { fileSize: CAPA_MAXIMA_MB * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    cb(null, EXTENSOES_CAPA.includes(path.extname(file.originalname).toLowerCase()))
+  },
+})
+
+router.post(
+  '/:id/capa',
+  (req, res, next) => {
+    uploadCapa.single('file')(req, res, (error: unknown) => {
+      if (error instanceof multer.MulterError) {
+        res.status(400).json({
+          error: error.code === 'LIMIT_FILE_SIZE' ? `A capa pode ter até ${CAPA_MAXIMA_MB} MB.` : 'Falha no envio da capa.',
+        })
+        return
+      }
+      if (error) return next(error)
+      next()
+    })
+  },
+  asyncHandler(async (req, res) => {
+    const arquivo = req.file
+    if (!arquivo) {
+      res.status(400).json({ error: 'Envie uma imagem JPG, PNG ou WebP.' })
+      return
+    }
+    const curso = await prisma.curso.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, capaImagem: true, capaPersonalizada: true },
+    })
+    if (!curso) {
+      fs.rmSync(arquivo.path, { force: true })
+      res.status(404).json({ error: 'Curso não encontrado.' })
+      return
+    }
+    if (curso.capaPersonalizada) apagarCapaLocal(curso.capaImagem)
+    const relativo = path.posix.join('cursos', curso.id, arquivo.filename)
+    const salvo = await prisma.curso.update({
+      where: { id: curso.id },
+      data: { capaImagem: relativo, capaPersonalizada: true, capaIcone: 'book' },
+      include: cursoInclude,
+    })
+    res.json({ course: toCursoAdmin(salvo) })
   }),
 )
 

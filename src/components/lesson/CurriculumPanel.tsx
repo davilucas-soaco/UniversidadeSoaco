@@ -31,9 +31,8 @@ type CurriculumPanelProps = {
 function lessonMeta(lesson: Lesson) {
   if (lesson.stageId) {
     if (lesson.kind === 'video') return 'Vídeo'
-    if (lesson.kind === 'quiz') return `Prova · ${lesson.questions ?? 0} ${lesson.questions === 1 ? 'pergunta' : 'perguntas'}`
-    const count = lesson.documents?.length ?? 0
-    return `${count} documento${count === 1 ? '' : 's'}`
+    if (lesson.kind === 'quiz') return 'Prova'
+    return 'Documento'
   }
   if (lesson.kind === 'pdf') return `PDF · ${lesson.pages} páginas`
   if (lesson.kind === 'quiz') return `${lesson.questions} questões`
@@ -154,16 +153,26 @@ export function CurriculumPanel({
           const expanded = isExpanded(module.id, moduleIndex)
           const minutes = moduleMinutes(module)
           const videoCount = module.lessons.filter((lesson) => lesson.kind === 'video').length
+          const flat = Boolean(stages) && module.lessons.length === 1
 
           return (
             <div key={module.id} className={cn(embedded ? 'rounded-lg' : current ? 'bg-fill/40' : 'bg-surface/60')}>
               <button
                 type="button"
-                onClick={() => toggle(module.id, moduleIndex)}
-                aria-expanded={expanded}
+                onClick={() => {
+                  if (flat) {
+                    if (!locked) onSelectLesson(module.lessons[0], moduleIndex)
+                    return
+                  }
+                  toggle(module.id, moduleIndex)
+                }}
+                aria-expanded={flat ? undefined : expanded}
+                aria-current={flat && module.lessons[0].id === currentLessonId ? 'true' : undefined}
+                title={flat && locked ? 'Liberada após concluir a etapa anterior.' : undefined}
                 className={cn(
                   'flex w-full items-center justify-between pr-4 text-left transition-colors hover:bg-fill/50',
                   embedded ? 'rounded-lg py-2.5 pl-[13px]' : 'py-4 pl-[21px]',
+                  flat && locked && 'cursor-not-allowed',
                 )}
               >
                 <div className="flex items-center gap-2">
@@ -193,10 +202,12 @@ export function CurriculumPanel({
                     </span>
                   </div>
                 </div>
-                <ChevronDown size={20} className={cn('transition-transform', expanded && 'rotate-180', current ? 'text-accent' : 'text-muted')} />
+                {flat ? null : (
+                  <ChevronDown size={20} className={cn('transition-transform', expanded && 'rotate-180', current ? 'text-accent' : 'text-muted')} />
+                )}
               </button>
 
-              {expanded ? (
+              {!flat && expanded ? (
                 locked ? (
                   <div className={cn('pr-4 pb-4 text-xs text-muted', embedded ? 'pl-10' : 'pl-11')}>
                     {stages
@@ -252,10 +263,12 @@ export function CurriculumPanel({
                               {lesson.title}
                             </span>
                             <div className="mt-0.5 flex items-center gap-2 font-display text-[11px] text-muted">
-                              {active ? (
+                              {stages ? (
+                                <span>{lessonMeta(lesson)}</span>
+                              ) : active ? (
                                 <span className="flex items-center gap-1 font-semibold text-accent">
                                   <span className={cn('h-1.5 w-1.5 rounded-full bg-accent', playing && 'animate-ping')} />
-                                  {playing ? 'Reproduzindo agora' : stages ? 'Etapa atual' : 'Aula atual'}
+                                  {playing ? 'Reproduzindo agora' : 'Aula atual'}
                                 </span>
                               ) : (
                                 <span className="flex items-center gap-1">
@@ -263,23 +276,23 @@ export function CurriculumPanel({
                                   {lessonMeta(lesson)}
                                 </span>
                               )}
-                              <span>·</span>
-                              {lesson.done ? (
-                                <span className="font-semibold text-emerald-400">Concluído</span>
-                              ) : lessonLocked(lesson) ? (
-                                <span>Bloqueada</span>
-                              ) : lesson.kind === 'quiz' && lesson.stageId ? (
-                                <span className="font-semibold text-accent">
-                                  {lesson.examResult ? `Melhor nota ${lesson.examResult.bestScore}%` : `Aprovação ${lesson.exam?.passingScore ?? 70}%`}
-                                </span>
-                              ) : lesson.kind === 'quiz' ? (
-                                <span className="font-semibold text-accent">+{lesson.points} pts</span>
-                              ) : lesson.mandatory ? (
-                                <span>Obrigatória</span>
-                              ) : active ? (
-                                <span>{lessonMeta(lesson)}</span>
-                              ) : (
-                                <span>Pendente</span>
+                              {stages ? null : (
+                                <>
+                                  <span>·</span>
+                                  {lesson.done ? (
+                                    <span className="font-semibold text-emerald-400">Concluído</span>
+                                  ) : lessonLocked(lesson) ? (
+                                    <span>Bloqueada</span>
+                                  ) : lesson.kind === 'quiz' ? (
+                                    <span className="font-semibold text-accent">+{lesson.points} pts</span>
+                                  ) : lesson.mandatory ? (
+                                    <span>Obrigatória</span>
+                                  ) : active ? (
+                                    <span>{lessonMeta(lesson)}</span>
+                                  ) : (
+                                    <span>Pendente</span>
+                                  )}
+                                </>
                               )}
                             </div>
                           </div>

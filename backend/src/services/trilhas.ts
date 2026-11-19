@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '../config/prisma.js'
+import { urlCapa } from '../utils/capaUrl.js'
 import { codigoCertificado } from '../utils/certificado.js'
 
 /** Curso de trilha sequencial que só libera depois de outro. */
@@ -70,6 +71,7 @@ const trilhaDoUsuarioInclude = {
           capaCor: true,
           capaIcone: true,
           capaImagem: true,
+          atualizadoEm: true,
           geraCertificado: true,
         },
       },
@@ -213,7 +215,11 @@ export async function listarTrilhasDoUsuario(usuarioId: string): Promise<TrilhaD
         title: curso.titulo,
         category: curso.categoria,
         durationHours: curso.cargaHoraria,
-        cover: { accent: curso.capaCor, icon: curso.capaIcone, image: curso.capaImagem ?? '' },
+        cover: {
+          accent: curso.capaCor,
+          icon: curso.capaIcone,
+          image: urlCapa(curso.id, curso.capaImagem, curso.atualizadoEm.getTime()) ?? '',
+        },
         status: estado?.status ?? 'pendente',
         progress: estado?.progress ?? 0,
         lockedBy: bloqueios.get(curso.id),

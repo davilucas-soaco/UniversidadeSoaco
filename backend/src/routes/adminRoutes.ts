@@ -4,6 +4,7 @@ import { Router, type Response } from 'express'
 import { z } from 'zod'
 import { masterEmail } from '../config/ensureMaster.js'
 import { prisma } from '../config/prisma.js'
+import { enviarAvisoAcesso } from '../services/notificacaoAcesso.js'
 import { avisarNovosDestinatarios, cursosDoUsuario, novos } from '../services/notificacaoCursos.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
@@ -14,10 +15,14 @@ const email = z.string().trim().toLowerCase().pipe(z.email('Informe um e-mail v�
 const senha = z.string().min(8, 'A senha inicial precisa ter pelo menos 8 caracteres.').max(200)
 const id = z.coerce.number().int().positive()
 
+const papelNovo = z.enum(['administrador', 'colaborador'], 'Escolha a permissão: administrador ou aluno.')
+const papelEdicao = z.enum(['administrador', 'colaborador', 'gestor_conteudo'])
+
 const usuarioCriarSchema = z.object({
   name: nome,
   email,
   password: senha,
+  role: papelNovo.default('colaborador'),
   sectorId: id.nullable().optional(),
   classIds: z.array(id).max(50).default([]),
 })
@@ -26,6 +31,7 @@ const usuarioEditarSchema = z.object({
   name: nome.optional(),
   email: email.optional(),
   password: senha.optional(),
+  role: papelEdicao.optional(),
   sectorId: id.nullable().optional(),
   classIds: z.array(id).max(50).optional(),
   active: z.boolean().optional(),
@@ -95,7 +101,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = usuarioCriarSchema.safeParse(req.body)
     if (!parsed.success) return responderErroValidacao(res, parsed.error)
-    const { name, email: login, password, sectorId, classIds } = parsed.data
+    const { name, email: login, password, role, sectorId, classIds } = parsed.data
 
     try {
       const usuario = await prisma.usuario.create({
@@ -103,13 +109,29 @@ router.post(
           nome: name,
           email: login,
           senhaHash: await bcrypt.hash(password, 10),
+          papel: role,
           trocarSenha: true,
           setorId: sectorId ?? null,
           classes: { create: [...new Set(classIds)].map((classeId) => ({ classeId })) },
         },
         include: usuarioInclude,
       })
-      res.status(201).json({ user: toUsuarioAdmin(usuario) })
+      let emailWarning: string | null = null
+      try {
+        const enviado = await enviarAvisoAcesso({
+          usuarioId: usuario.id,
+          nome: usuario.nome,
+          email: usuario.email,
+          senha: password,
+          papel: role,
+        })
+        if (!enviado) emailWarning = 'O envio de e-mails está desligado neste ambiente.'
+      } catch (error) {
+        const mensagem = error instanceof Error ? error.message : 'Não foi possível enviar o e-mail de acesso.'
+        emailWarning = mensagem.slice(0, 180)
+        console.error('[email] Aviso de acesso não enviado:', mensagem)
+      }
+      res.status(201).json({ user: toUsuarioAdmin(usuario), emailWarning })
       const cursos = await cursosDoUsuario(usuario.id)
       avisarNovosDestinatarios([...cursos].map((cursoId) => ({ cursoId, usuarioId: usuario.id })))
     } catch (error) {
@@ -127,15 +149,23 @@ router.patch(
   asyncHandler(async (req, res) => {
     const parsed = usuarioEditarSchema.safeParse(req.body)
     if (!parsed.success) return responderErroValidacao(res, parsed.error)
-    const { name, email: login, password, sectorId, classIds, active } = parsed.data
+    const { name, email: login, password, role, sectorId, classIds, active } = parsed.data
     const usuarioId = req.params.id
 
     if (usuarioId === req.user!.sub && active === false) {
       res.status(400).json({ error: 'Você não pode desativar o seu próprio acesso.' })
       return
     }
+    if (role && role !== 'administrador' && usuarioId === req.user!.sub) {
+      res.status(400).json({ error: 'Você não pode alterar a sua própria permissão.' })
+      return
+    }
 
     if (await ehMaster(usuarioId)) {
+      if (role && role !== 'administrador') {
+        res.status(400).json({ error: 'O usuário master permanece como administrador.' })
+        return
+      }
       if (active === false || password || (login && login !== masterEmail())) {
         res.status(400).json({
           error: 'O usuário master não pode ser desativado nem ter e-mail ou senha alterados por aqui (ficam no backend/.env).',
@@ -158,6 +188,7 @@ router.patch(
           data: {
             nome: name,
             email: login,
+            papel: role,
             setorId: sectorId === undefined ? undefined : sectorId,
             ativo: active,
             ...(password ? { senhaHash: await bcrypt.hash(password, 10), trocarSenha: true } : {}),

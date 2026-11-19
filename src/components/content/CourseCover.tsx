@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useVideoThumbnail } from '@/hooks/useVideoThumbnail'
 import { cn } from '@/lib/cn'
+import { parseVideoUrl } from '@/lib/videoEmbed'
 import type { CoverAccent, CoverIcon as CoverIconName } from '@/types'
 import { CoverIcon } from './CoverIcon'
 
@@ -62,4 +64,17 @@ export function CourseCover({
       <p className="sr-only">{title}</p>
     </div>
   )
+}
+
+/** Capa cadastrada ou, na falta dela, a miniatura do vídeo informado. */
+export function ResolvableCourseCover({
+  image,
+  videoUrl,
+  ...props
+}: {
+  image?: string | null
+  videoUrl?: string | null
+} & Omit<Parameters<typeof CourseCover>[0], 'image'>) {
+  const thumb = useVideoThumbnail(image ? null : parseVideoUrl(videoUrl ?? ''))
+  return <CourseCover {...props} image={image || thumb || undefined} />
 }

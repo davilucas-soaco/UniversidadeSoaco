@@ -1,13 +1,14 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Check } from 'lucide-react'
+import { Check, GraduationCap, ShieldCheck } from 'lucide-react'
 import { profileFieldClass } from '@/components/profile/fields'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
+import { useSessionUser } from '@/context/AuthContext'
 import type { UserInput } from '@/lib/adminApi'
 import { cn } from '@/lib/cn'
-import type { AdminUser, ClassGroup, Sector } from '@/types'
+import type { AdminUser, ClassGroup, Sector, UserRole } from '@/types'
 
 type UserFormModalProps = {
   open: boolean
@@ -29,11 +30,29 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   )
 }
 
+const permissionOptions: { value: UserRole; label: string; hint: string; icon: ReactNode }[] = [
+  {
+    value: 'colaborador',
+    label: 'Aluno',
+    hint: 'Vê apenas Dashboard e Meus cursos. Os cursos chegam quando um administrador os destina.',
+    icon: <GraduationCap size={18} />,
+  },
+  {
+    value: 'administrador',
+    label: 'Administrador',
+    hint: 'Destina cursos, cadastra usuários e gerencia conteúdos, indicadores e configurações.',
+    icon: <ShieldCheck size={18} />,
+  },
+]
+
 function UserForm({ user, sectors, classes, onClose, onSubmit }: Omit<UserFormModalProps, 'open'>) {
+  const me = useSessionUser()
   const editing = Boolean(user)
+  const roleLocked = Boolean(user?.isMaster) || user?.id === me.id
   const [name, setName] = useState(user?.name ?? '')
   const [email, setEmail] = useState(user?.email ?? '')
   const [password, setPassword] = useState('')
+  const [role, setRole] = useState<UserRole>(user?.role ?? 'colaborador')
   const [sectorId, setSectorId] = useState<number | null>(user?.sectorId ?? null)
   const [classIds, setClassIds] = useState<number[]>(user?.classIds ?? [])
   const [saving, setSaving] = useState(false)
@@ -44,7 +63,7 @@ function UserForm({ user, sectors, classes, onClose, onSubmit }: Omit<UserFormMo
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (name.trim().length < 2) return setError('Informe o nome do colaborador.')
+    if (name.trim().length < 2) return setError('Informe o nome.')
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Informe um e-mail de login válido.')
     if (!editing && password.length < 8) return setError('A senha inicial precisa ter pelo menos 8 caracteres.')
     if (editing && password && password.length < 8) return setError('A nova senha precisa ter pelo menos 8 caracteres.')
@@ -56,6 +75,7 @@ function UserForm({ user, sectors, classes, onClose, onSubmit }: Omit<UserFormMo
         name: name.trim(),
         email: user?.isMaster ? user.email : email.trim().toLowerCase(),
         password: password || undefined,
+        role,
         sectorId,
         classIds,
       })
@@ -88,8 +108,8 @@ function UserForm({ user, sectors, classes, onClose, onSubmit }: Omit<UserFormMo
         label={editing ? 'Redefinir senha (opcional)' : 'Senha inicial'}
         hint={
           editing
-            ? 'Preencha só se quiser trocar a senha. O colaborador terá que criar uma nova no próximo acesso.'
-            : 'O colaborador será obrigado a trocar esta senha no primeiro acesso.'
+            ? 'Preencha só se quiser trocar a senha. No próximo acesso, será preciso criar uma nova.'
+            : 'Enviamos esta senha para o e-mail de login. No primeiro acesso, ela precisa ser trocada.'
         }
       >
         <input
@@ -102,6 +122,64 @@ function UserForm({ user, sectors, classes, onClose, onSubmit }: Omit<UserFormMo
         />
       </Field>
       )}
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs font-semibold text-ink">Permissão</span>
+        <div role="radiogroup" aria-label="Permissão" className="grid gap-2 sm:grid-cols-2">
+          {(user?.role === 'gestor_conteudo'
+            ? [
+                ...permissionOptions,
+                {
+                  value: 'gestor_conteudo' as const,
+                  label: 'Gestor de conteúdo',
+                  hint: 'Permissão anterior: gerencia conteúdos e trilhas, sem cadastrar usuários.',
+                  icon: <ShieldCheck size={18} />,
+                },
+              ]
+            : permissionOptions
+          ).map((option) => {
+            const selected = role === option.value
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={roleLocked}
+                onClick={() => setRole(option.value)}
+                className={cn(
+                  'soaco-press flex items-start gap-3 rounded-xl border px-4 py-3 text-left transition',
+                  option.value === 'gestor_conteudo' && 'sm:col-span-2',
+                  selected
+                    ? 'border-accent bg-accent/10 ring-2 ring-accent/20'
+                    : 'border-line bg-surface hover:border-accent/40',
+                  roleLocked && 'cursor-default opacity-80 hover:border-line',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                    selected ? 'bg-accent text-accent-ink' : 'bg-fill text-muted',
+                  )}
+                >
+                  {option.icon}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-ink">{option.label}</span>
+                  <span className="mt-0.5 block text-[11px] leading-4 text-muted">{option.hint}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {roleLocked ? (
+          <span className="text-[11px] leading-4 text-muted">
+            {user?.isMaster
+              ? 'O usuário master permanece como administrador.'
+              : 'A sua permissão não pode ser alterada por você mesmo.'}
+          </span>
+        ) : null}
+      </div>
+
       <Field label="Setor">
         <select
           value={sectorId ?? ''}
@@ -164,7 +242,7 @@ function UserForm({ user, sectors, classes, onClose, onSubmit }: Omit<UserFormMo
           Cancelar
         </Button>
         <Button type="submit" disabled={saving} icon={saving ? <Spinner className="h-4 w-4" /> : undefined}>
-          {editing ? 'Salvar alterações' : 'Cadastrar colaborador'}
+          {editing ? 'Salvar alterações' : 'Cadastrar usuário'}
         </Button>
       </div>
     </form>
@@ -173,7 +251,7 @@ function UserForm({ user, sectors, classes, onClose, onSubmit }: Omit<UserFormMo
 
 export function UserFormModal({ open, user, ...props }: UserFormModalProps) {
   return (
-    <Modal open={open} title={user ? 'Editar colaborador' : 'Novo colaborador'} onClose={props.onClose}>
+    <Modal open={open} title={user ? 'Editar usuário' : 'Novo usuário'} onClose={props.onClose}>
       <UserForm key={user?.id ?? 'novo'} user={user} {...props} />
     </Modal>
   )

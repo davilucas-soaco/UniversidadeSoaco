@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BookOpen, LayoutGrid, Search } from 'lucide-react'
 import { useCatalog } from '@/context/CatalogContext'
-import { pageMeta } from '@/data/navigation'
+import { useSessionUser } from '@/context/AuthContext'
+import { canAccessPath, pageMeta } from '@/data/navigation'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { cn } from '@/lib/cn'
 
@@ -23,6 +24,7 @@ function normalize(text: string) {
 
 export function HeaderSearch({ className }: { className?: string }) {
   const { courses } = useCatalog()
+  const { role } = useSessionUser()
   const navigate = useNavigate()
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -37,6 +39,7 @@ export function HeaderSearch({ className }: { className?: string }) {
     if (!value) return { screens: [], courses: [] }
     return {
       screens: screens
+        .filter((screen) => canAccessPath(screen.to, role))
         .filter(
           (screen) => normalize(screen.label).includes(value) || normalize(screen.subtitle).includes(value),
         )
@@ -47,7 +50,7 @@ export function HeaderSearch({ className }: { className?: string }) {
         )
         .slice(0, 5),
     }
-  }, [courses, typedQuery])
+  }, [courses, role, typedQuery])
 
   const close = () => {
     setQuery('')

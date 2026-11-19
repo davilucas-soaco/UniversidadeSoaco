@@ -1,8 +1,5 @@
-/** TEMPORÁRIO — liga/desliga os dados de demonstração (ver src/demo). */
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
-import { useLocalStorageState } from '@/hooks/useLocalStorageState'
-
-const STORAGE_KEY = 'universidade-soaco.demo-mode'
+/** Dados fictícios ficam desligados: dashboard e cursos vêm sempre do banco. */
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 
 type DemoModeContextValue = {
   enabled: boolean
@@ -12,9 +9,7 @@ type DemoModeContextValue = {
 const DemoModeContext = createContext<DemoModeContextValue | null>(null)
 
 export function DemoModeProvider({ children }: { children: ReactNode }) {
-  const [enabled, setEnabled] = useLocalStorageState<boolean>(STORAGE_KEY, false)
-  const toggle = useCallback(() => setEnabled((value) => !value), [setEnabled])
-  const value = useMemo(() => ({ enabled, toggle }), [enabled, toggle])
+  const value = useMemo(() => ({ enabled: false, toggle: () => {} }), [])
   return <DemoModeContext.Provider value={value}>{children}</DemoModeContext.Provider>
 }
 

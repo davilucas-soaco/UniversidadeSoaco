@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Award, BadgeCheck, CalendarClock, Clock3, Eye, FileText, FolderOpen, ListOrdered, RefreshCw, Trash2, Type } from 'lucide-react'
+import { ArrowLeft, Award, BadgeCheck, CalendarClock, Clock3, Eye, FileText, FolderOpen, ImagePlus, ListOrdered, RefreshCw, Trash2, Type } from 'lucide-react'
 import { AudiencePicker } from '@/components/admin/AudiencePicker'
 import { ExamEditorModal } from '@/components/admin/ExamEditorModal'
 import { CertificateModal } from '@/components/certificates/CertificateModal'
 import { audienceReach, type AudienceSelection } from '@/lib/audience'
 import type { CertificateData } from '@/lib/certificate'
 import { StageEditor } from '@/components/admin/StageEditor'
+import { ResolvableCourseCover } from '@/components/content/CourseCover'
 import { StagePipeline } from '@/components/admin/StagePipeline'
 import { profileFieldClass } from '@/components/profile/fields'
 import { Button } from '@/components/ui/Button'
@@ -101,6 +102,10 @@ export function CourseCreatePage() {
   const [examEditor, setExamEditor] = useState<{ examId: string | null; stageKey: string } | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [coverCustom, setCoverCustom] = useState(false)
+  const [coverFile, setCoverFile] = useState<File | null>(null)
+  const [coverPreview, setCoverPreview] = useState<string | null>(null)
+  const coverInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let active = true
@@ -114,6 +119,9 @@ export function CourseCreatePage() {
         }
         if (course) {
           setForm(formFromCourse(course))
+          setCoverCustom(course.coverCustom)
+          setCoverFile(null)
+          setCoverPreview(course.coverCustom ? course.coverImage : null)
           const loaded = course.stages.length > 0 ? course.stages.map((stage) => stageFromAdmin(stage)) : [createStage('Introdução')]
           setStages(loaded)
           setSelectedKey(loaded[0].key)
@@ -155,6 +163,33 @@ export function CourseCreatePage() {
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }))
+
+  const videoDaCapa = useMemo(() => {
+    for (const stage of stages) {
+      const units = stage.children.length > 0 ? stage.children : [stage]
+      for (const unit of units) {
+        if (unit.kind === 'video' && unit.videoUrl.trim()) return unit.videoUrl
+      }
+    }
+    return null
+  }, [stages])
+
+  const escolherCapa = (file: File | null) => {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return showToast('Envie uma imagem JPG, PNG ou WebP.')
+    if (file.size > 5 * 1024 * 1024) return showToast('A capa pode ter até 5 MB.')
+    if (coverPreview?.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
+    setCoverFile(file)
+    setCoverCustom(true)
+    setCoverPreview(URL.createObjectURL(file))
+  }
+
+  const usarImagemDoVideo = () => {
+    if (coverPreview?.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
+    setCoverFile(null)
+    setCoverCustom(false)
+    setCoverPreview(null)
+  }
 
   const selected = useMemo(() => (selectedKey ? findStage(stages, selectedKey) : null), [stages, selectedKey])
   const unitsCount = stageUnits(stages).length
@@ -249,6 +284,7 @@ export function CourseCreatePage() {
       audience: form.audience,
       mandatory: form.mandatory,
       dueDate: form.mandatory ? form.dueDate : null,
+      coverSource: coverCustom ? 'custom' : 'video',
     }
 
     setSaving(true)
@@ -264,6 +300,7 @@ export function CourseCreatePage() {
           await courseAdminApi.uploadStageDocuments(course.id, stageId, unit.files.map((item) => item.file))
         }
       }
+      if (coverFile) await courseAdminApi.uploadCover(course.id, coverFile)
       reloadCatalog()
       showToast(editing ? 'Curso atualizado.' : 'Curso cadastrado.')
       navigate('/admin/conteudos')
@@ -271,7 +308,7 @@ export function CourseCreatePage() {
       const message = caught instanceof Error ? caught.message : 'Não foi possível salvar o curso.'
       if (saved) {
         reloadCatalog()
-        showToast(`O curso foi salvo, mas o envio de documentos falhou (${message}). Edite o curso para reenviar.`)
+        showToast(`O curso foi salvo, mas o envio de arquivos falhou (${message}). Edite o curso para reenviar.`)
         navigate('/admin/conteudos')
       } else {
         showToast(message)
@@ -379,6 +416,46 @@ export function CourseCreatePage() {
                 className={cn(profileFieldClass, 'h-auto resize-y py-2.5')}
               />
             </Field>
+            <div className="flex flex-col gap-3 md:col-span-2 sm:flex-row sm:items-center">
+              <ResolvableCourseCover
+                accent="navy"
+                icon="book"
+                title={form.title || 'Capa do curso'}
+                image={coverCustom ? coverPreview : null}
+                videoUrl={coverCustom ? null : videoDaCapa}
+                className="h-24 w-40 shrink-0 rounded-xl"
+              />
+              <div className="flex min-w-0 flex-col gap-2">
+                <p className="inline-flex items-center gap-1.5 font-display text-xs font-semibold tracking-wide text-ink">
+                  <ImagePlus size={15} className="text-muted" /> Capa do curso
+                </p>
+                <p className="text-xs text-muted">
+                  {coverCustom
+                    ? 'Esta imagem aparece na lista de cursos. Você pode voltar a usar a imagem do vídeo.'
+                    : 'Sem capa cadastrada, a lista usa uma imagem do primeiro vídeo do curso.'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => coverInputRef.current?.click()}>
+                    {coverCustom ? 'Trocar capa' : 'Cadastrar capa'}
+                  </Button>
+                  {coverCustom ? (
+                    <Button type="button" variant="ghost" size="sm" onClick={usarImagemDoVideo}>
+                      Usar imagem do vídeo
+                    </Button>
+                  ) : null}
+                </div>
+                <input
+                  ref={coverInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(event) => {
+                    escolherCapa(event.target.files?.[0] ?? null)
+                    event.target.value = ''
+                  }}
+                />
+              </div>
+            </div>
             <div
               data-tour="course-certificate"
               className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between md:col-span-2"
