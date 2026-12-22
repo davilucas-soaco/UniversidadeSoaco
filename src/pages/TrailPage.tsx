@@ -1,17 +1,21 @@
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { BadgeCheck, CheckCircle2, ChevronRight, Clock3, GraduationCap, ListOrdered, Lock, PlayCircle, Route } from 'lucide-react'
 import { CertificateModal } from '@/components/certificates/CertificateModal'
 import { CourseCover } from '@/components/content/CourseCover'
+import { DeadlineLockNotice } from '@/components/content/DeadlineLockNotice'
+import { BackButton } from '@/components/ui/BackButton'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Spinner } from '@/components/ui/Spinner'
 import { useSessionUser } from '@/context/AuthContext'
 import { useFeedback } from '@/context/FeedbackContext'
 import { useTrails } from '@/hooks/useTrails'
+import { api } from '@/lib/api'
 import { trailCertificateFor, type CertificateData } from '@/lib/certificate'
 import { cn } from '@/lib/cn'
 import { dueLabel, formatDate, formatMinutes } from '@/lib/format'
+import { isStudentPreview, studentPreviewPath } from '@/lib/studentPreview'
 import type { LearnerTrail } from '@/types'
 
 type TrailCourse = LearnerTrail['courses'][number]
@@ -52,13 +56,29 @@ function StatusLine({ course }: { course: TrailCourse }) {
 export function TrailPage() {
   const { trailId } = useParams()
   const navigate = useNavigate()
+  const preview = isStudentPreview(useLocation().search)
   const user = useSessionUser()
   const { showToast } = useFeedback()
   const { trails, ready } = useTrails()
   const [certificate, setCertificate] = useState<CertificateData | null>(null)
-  const trail = trails.find((item) => item.id === trailId)
+  const assigned = trails.find((item) => item.id === trailId)
+  // Fora da lista do colaborador (pré-visualização pela gestão), busca a trilha direto na API.
+  const [remote, setRemote] = useState<{ id: string; trail: LearnerTrail | null } | null>(null)
 
-  if (!ready) {
+  useEffect(() => {
+    if (!trailId || !ready || assigned) return
+    const controller = new AbortController()
+    api<{ trail: LearnerTrail }>(`/trilhas/${encodeURIComponent(trailId)}`, { signal: controller.signal })
+      .then((data) => setRemote({ id: trailId, trail: data.trail }))
+      .catch(() => {
+        if (!controller.signal.aborted) setRemote({ id: trailId, trail: null })
+      })
+    return () => controller.abort()
+  }, [assigned, ready, trailId])
+
+  const trail = assigned ?? (remote && remote.id === trailId ? remote.trail : undefined)
+
+  if (!ready || (trailId && !assigned && trail === undefined)) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
         <Spinner className="h-8 w-8" />
@@ -86,11 +106,17 @@ export function TrailPage() {
       showToast(`Conclua antes "${course.lockedBy.courseTitle}" para liberar este curso.`)
       return
     }
-    navigate(`/aula/${course.id}`)
+    navigate(studentPreviewPath(`/aula/${course.id}`, preview))
   }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col pb-12">
+      <BackButton fallback="/conteudos" className="mb-4" />
+      {preview ? (
+        <p className="mb-4 rounded-xl border border-line bg-fill px-4 py-2 text-xs text-muted">
+          Simulação da visão do aluno. Comentários e avaliações ficam só para consulta.
+        </p>
+      ) : null}
       <nav className="mb-4 flex flex-wrap items-center gap-2 font-display text-xs text-muted" aria-label="Navegação">
         <Link to="/conteudos" className="flex items-center gap-1 text-ink/80 transition-colors hover:text-accent">
           <GraduationCap size={16} className="text-accent" />
@@ -149,8 +175,8 @@ export function TrailPage() {
               <Button icon={<BadgeCheck size={16} />} onClick={() => setCertificate(issued)}>
                 Ver certificado da trilha
               </Button>
-            ) : next ? (
-              <Button icon={<PlayCircle size={16} />} onClick={() => navigate(`/aula/${next.id}`)}>
+            ) : next && !trail.deadlineLock ? (
+              <Button icon={<PlayCircle size={16} />} onClick={() => navigate(studentPreviewPath(`/aula/${next.id}`, preview))}>
                 {next.status === 'em_andamento' ? 'Continuar trilha' : 'Começar próximo curso'}
               </Button>
             ) : null}
@@ -165,7 +191,13 @@ export function TrailPage() {
         </div>
       </Card>
 
-      <ol data-tour="trail-courses-list" className="flex flex-col">
+      {trail.deadlineLock ? (
+        <Card className="px-6">
+          <DeadlineLockNotice businessDays={trail.deadlineLock.businessDays} />
+        </Card>
+      ) : null}
+
+      <ol data-tour="trail-courses-list" className={cn('flex flex-col', trail.deadlineLock && 'pointer-events-none opacity-40')}>
         {trail.courses.map((course, index) => {
           const last = index === trail.courses.length - 1
           const concluded = course.status === 'concluido'

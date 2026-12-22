@@ -172,6 +172,8 @@ model Trilha {
   geraCertificado      Boolean  @default(true) @map("gera_certificado")
   obrigatorio          Boolean  @default(false)
   prazo                String?
+  /// Dias úteis para concluir, contados da destinação. Fins de semana não entram.
+  prazoDiasUteis       Int?     @map("prazo_dias_uteis")
   criadoEm             DateTime @default(now()) @map("criado_em")
   atualizadoEm         DateTime @updatedAt @map("atualizado_em")
 
@@ -417,6 +419,8 @@ model Atribuicao {
   classeId       Int?     @map("classe_id")
   obrigatorio    Boolean  @default(false)
   prazo          String?
+  /// Dias úteis para concluir, contados de criadoEm. Fins de semana não entram.
+  prazoDiasUteis Int?     @map("prazo_dias_uteis")
   atribuidoPorId String?  @map("atribuido_por_id")
   /// Preenchido quando a atribuição vem de uma trilha (o cadastro do curso não mexe nela).
   trilhaId       String?  @map("trilha_id")

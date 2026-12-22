@@ -102,8 +102,58 @@ export function removeStage(stages: DraftStage[], key: string): DraftStage[] {
     )
 }
 
+function newKey() {
+  sequence += 1
+  return `nova-${Date.now().toString(36)}-${sequence}`
+}
+
+/** A etapa ainda é um curso (título ou conteúdo). Ao ganhar subetapas, esse curso precisa continuar na lista. */
+function carriesCourse(stage: DraftStage) {
+  return Boolean(stage.title.trim() || stage.description.trim() || stageHasContent(stage))
+}
+
+/** O curso que estava na etapa vira a primeira subetapa, com o mesmo conteúdo e o mesmo id salvo. */
+function courseFromStage(stage: DraftStage): DraftStage {
+  return {
+    key: newKey(),
+    id: stage.id,
+    title: stage.title,
+    description: stage.description,
+    kind: stage.kind,
+    videoUrl: stage.videoUrl,
+    documents: stage.documents,
+    removedDocumentIds: stage.removedDocumentIds,
+    files: stage.files,
+    examId: stage.examId,
+    children: [],
+  }
+}
+
+function groupShell(stage: DraftStage, children: DraftStage[]): DraftStage {
+  return {
+    ...stage,
+    id: null,
+    kind: null,
+    videoUrl: '',
+    documents: [],
+    removedDocumentIds: [],
+    files: [],
+    examId: null,
+    description: '',
+    children,
+  }
+}
+
+function nestInto(host: DraftStage, incoming: DraftStage[], atStart: boolean): DraftStage {
+  if (isGroup(host) || !carriesCourse(host)) {
+    return { ...host, children: atStart ? [...incoming, ...host.children] : [...host.children, ...incoming] }
+  }
+  const original = courseFromStage(host)
+  return groupShell(host, atStart ? [...incoming, original] : [original, ...incoming])
+}
+
 export function addChild(stages: DraftStage[], parentKey: string, child: DraftStage): DraftStage[] {
-  return stages.map((stage) => (stage.key === parentKey ? { ...stage, children: [...stage.children, child] } : stage))
+  return stages.map((stage) => (stage.key === parentKey ? nestInto(stage, [child], false) : stage))
 }
 
 export function isSameDropTarget(a: StageDropTarget | null, b: StageDropTarget) {
@@ -149,11 +199,7 @@ export function moveStage(stages: DraftStage[], dragKey: string, target: StageDr
     const hostIndex = stages.findIndex((stage) => stage.key === target.key)
     // Vindo de antes no pipeline, entra no começo do grupo; vindo de depois, no fim. Assim a ordem se mantém.
     const atStart = dragged.topIndex < hostIndex
-    return rest.map((stage) =>
-      stage.key === target.key
-        ? { ...stage, children: atStart ? [dragged.stage, ...stage.children] : [...stage.children, dragged.stage] }
-        : stage,
-    )
+    return rest.map((stage) => (stage.key === target.key ? nestInto(stage, [dragged.stage], atStart) : stage))
   }
 
   const insert = (list: DraftStage[]) => {

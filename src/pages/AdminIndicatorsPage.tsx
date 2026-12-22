@@ -1,0 +1,381 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { BarChart3, ChevronDown, RefreshCw } from 'lucide-react'
+import { IndicatorsCharts } from '@/components/admin/IndicatorsCharts'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Spinner } from '@/components/ui/Spinner'
+import { indicatorsAdminApi, type AdminIndicators } from '@/lib/adminApi'
+import { cn } from '@/lib/cn'
+import { formatDate } from '@/lib/format'
+
+const NO_SECTOR = '(Sem setor)'
+
+const selectClass =
+  'cursor-pointer appearance-none rounded-xl border border-line bg-fill py-2 pr-9 pl-3 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
+
+const dateClass =
+  'rounded-xl border border-line bg-fill px-3 py-2 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
+
+type Filters = {
+  inicio: string
+  fim: string
+  setorId: string
+  classeId: string
+  cursoId: string
+  trilhaId: string
+}
+
+function isoEmSaoPaulo(data = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(data)
+}
+
+function isoMenosDias(dias: number) {
+  const [ano, mes, dia] = isoEmSaoPaulo().split('-').map(Number)
+  const data = new Date(Date.UTC(ano, mes - 1, dia - dias))
+  return `${data.getUTCFullYear()}-${String(data.getUTCMonth() + 1).padStart(2, '0')}-${String(data.getUTCDate()).padStart(2, '0')}`
+}
+
+type AttentionRow = {
+  id: string
+  userName: string
+  sectorName: string | null
+  courseTitle: string
+  situation: 'Vencido' | 'Sem início'
+  detail: string
+  sort: number
+}
+
+function FilterDate({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  value: string
+  min?: string
+  max?: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <label className="inline-flex items-center gap-2">
+      <span className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">{label}</span>
+      <input
+        type="date"
+        value={value}
+        min={min}
+        max={max}
+        onChange={(event) => onChange(event.target.value)}
+        className={dateClass}
+        aria-label={label}
+      />
+    </label>
+  )
+}
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  children: ReactNode
+}) {
+  return (
+    <label className="relative inline-block text-left">
+      <span className="sr-only">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className={selectClass} aria-label={label}>
+        {children}
+      </select>
+      <ChevronDown size={16} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted" />
+    </label>
+  )
+}
+
+function percent(value: number | null) {
+  return value == null ? '—' : `${value}%`
+}
+
+export function AdminIndicatorsPage() {
+  const [filters, setFilters] = useState<Filters>({
+    inicio: isoMenosDias(29),
+    fim: isoEmSaoPaulo(),
+    setorId: '',
+    classeId: '',
+    cursoId: '',
+    trilhaId: '',
+  })
+  const [data, setData] = useState<AdminIndicators | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const load = useCallback(async () => {
+    if (!filters.inicio || !filters.fim || filters.inicio > filters.fim) {
+      setError('Informe um período válido, com a data de início até a data de fim.')
+      setLoading(false)
+      return
+    }
+    setError(null)
+    setLoading(true)
+    try {
+      setData(
+        await indicatorsAdminApi.get({
+          inicio: filters.inicio,
+          fim: filters.fim,
+          setorId: filters.setorId ? Number(filters.setorId) : undefined,
+          classeId: filters.classeId ? Number(filters.classeId) : undefined,
+          cursoId: filters.cursoId || undefined,
+          trilhaId: filters.trilhaId || undefined,
+        }),
+      )
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Não foi possível carregar os indicadores.')
+    } finally {
+      setLoading(false)
+    }
+  }, [filters])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const attention = useMemo<AttentionRow[]>(() => {
+    if (!data) return []
+    const overdueIds = new Set(data.overdue.map((row) => row.id))
+    return [
+      ...data.overdue.map((row) => ({
+        id: row.id,
+        userName: row.userName,
+        sectorName: row.sectorName,
+        courseTitle: row.courseTitle,
+        situation: 'Vencido' as const,
+        detail: row.dueDate ? formatDate(row.dueDate) : 'Sem prazo',
+        sort: 0,
+      })),
+      ...data.notStarted
+        .filter((row) => !overdueIds.has(row.id))
+        .map((row) => ({
+          id: row.id,
+          userName: row.userName,
+          sectorName: row.sectorName,
+          courseTitle: row.courseTitle,
+          situation: 'Sem início' as const,
+          detail: formatDate(row.assignedAt),
+          sort: 1,
+        })),
+    ]
+  }, [data])
+
+  const attentionColumns = useMemo<DataTableColumn<AttentionRow>[]>(
+    () => [
+      {
+        key: 'userName',
+        header: 'Colaborador',
+        filterValues: (row) => [row.userName],
+        render: (row) => <span className="font-medium text-ink">{row.userName}</span>,
+      },
+      {
+        key: 'sectorName',
+        header: 'Setor',
+        filterValues: (row) => [row.sectorName ?? NO_SECTOR],
+        emptyValues: [NO_SECTOR],
+        render: (row) => row.sectorName ?? NO_SECTOR,
+      },
+      {
+        key: 'courseTitle',
+        header: 'Curso',
+        filterValues: (row) => [row.courseTitle],
+        render: (row) => row.courseTitle,
+      },
+      {
+        key: 'situation',
+        header: 'Situação',
+        filterValues: (row) => [row.situation],
+        sortValue: (row) => row.sort,
+        render: (row) => (
+          <span className={cn('font-semibold', row.situation === 'Vencido' ? 'text-danger' : 'text-ink')}>{row.situation}</span>
+        ),
+      },
+      {
+        key: 'detail',
+        header: 'Referência',
+        filterValues: (row) => [row.detail],
+        className: 'whitespace-nowrap text-muted',
+        render: (row) => (row.situation === 'Vencido' ? `Prazo ${row.detail}` : `Desde ${row.detail}`),
+      },
+    ],
+    [],
+  )
+
+  const cards = data
+    ? [
+        {
+          label: 'Conclusão',
+          value: percent(data.cards.completionRate),
+          detail: `${data.cards.completedCount} de ${data.cards.assignedCount}`,
+        },
+        {
+          label: 'Vencidos',
+          value: String(data.cards.overdueCount),
+          detail: `${data.cards.mandatoryOpen} ${data.cards.mandatoryOpen === 1 ? 'obrigatório em aberto' : 'obrigatórios em aberto'}`,
+          danger: data.cards.overdueCount > 0,
+        },
+        {
+          label: 'Sem início',
+          value: String(data.cards.notStartedCount),
+          detail: 'Ainda não abriram o curso',
+        },
+        {
+          label: 'Provas',
+          value: percent(data.cards.examAverage),
+          detail:
+            data.cards.examApprovalRate == null ? 'Sem tentativas no período' : `${data.cards.examApprovalRate}% de aprovação`,
+        },
+      ]
+    : []
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col pb-10">
+      <div className="mb-5">
+        <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">Governança</p>
+        <h1 className="mt-1 font-display text-[28px] leading-9 font-bold tracking-tight text-ink">Indicadores</h1>
+        <p className="mt-1 text-sm text-muted">Conclusão, atrasos e quem ainda não começou.</p>
+      </div>
+
+      {error && !data ? (
+        <Card className="flex flex-col items-center gap-4 p-8 text-center">
+          <p className="text-sm text-muted">{error}</p>
+          <Button variant="secondary" icon={<RefreshCw size={16} />} onClick={() => void load()}>
+            Tentar novamente
+          </Button>
+        </Card>
+      ) : !data ? (
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <Spinner className="h-8 w-8" />
+        </div>
+      ) : (
+        <>
+          <div data-tour="indicators-filters" className="mb-4 flex flex-wrap items-center gap-2">
+            <FilterDate
+              label="Início"
+              value={filters.inicio}
+              max={filters.fim}
+              onChange={(inicio) => setFilters((current) => ({ ...current, inicio }))}
+            />
+            <FilterDate
+              label="Fim"
+              value={filters.fim}
+              min={filters.inicio}
+              onChange={(fim) => setFilters((current) => ({ ...current, fim }))}
+            />
+            <FilterSelect
+              label="Setor"
+              value={filters.setorId}
+              onChange={(setorId) => setFilters((current) => ({ ...current, setorId }))}
+            >
+              <option value="">Todos os setores</option>
+              {data.filters.sectors.map((sector) => (
+                <option key={sector.id} value={sector.id}>
+                  {sector.name}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Classe"
+              value={filters.classeId}
+              onChange={(classeId) => setFilters((current) => ({ ...current, classeId }))}
+            >
+              <option value="">Todas as classes</option>
+              {data.filters.classes.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Curso"
+              value={filters.cursoId}
+              onChange={(cursoId) => setFilters((current) => ({ ...current, cursoId }))}
+            >
+              <option value="">Todos os cursos</option>
+              {data.filters.courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.title}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Trilha"
+              value={filters.trilhaId}
+              onChange={(trilhaId) => setFilters((current) => ({ ...current, trilhaId }))}
+            >
+              <option value="">Todas as trilhas</option>
+              {data.filters.trails.map((trail) => (
+                <option key={trail.id} value={trail.id}>
+                  {trail.title}
+                </option>
+              ))}
+            </FilterSelect>
+            {loading ? <Spinner className="h-5 w-5" /> : null}
+          </div>
+
+          {error ? <p className="mb-4 text-sm text-danger">{error}</p> : null}
+
+          {data.cards.assignedCount === 0 ? (
+            <Card>
+              <EmptyState
+                icon={<BarChart3 size={24} />}
+                title="Nenhuma destinação neste recorte"
+                description="Ajuste os filtros ou destine cursos e trilhas para acompanhar o progresso da equipe."
+              />
+            </Card>
+          ) : (
+            <>
+              <div data-tour="indicators-kpis" className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                {cards.map((item) => (
+                  <Card key={item.label} className="px-4 py-3">
+                    <p className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">{item.label}</p>
+                    <p className={cn('mt-1 font-display text-2xl font-bold', item.danger ? 'text-danger' : 'text-ink')}>
+                      {item.value}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">{item.detail}</p>
+                  </Card>
+                ))}
+              </div>
+
+              <IndicatorsCharts data={data} />
+
+              <section data-tour="indicators-attention">
+                <h2 className="mb-2 font-display text-base font-semibold text-ink">Quem precisa de atenção</h2>
+                <DataTable
+                  rows={attention}
+                  columns={attentionColumns}
+                  rowKey={(row) => row.id}
+                  search={{
+                    placeholder: 'Buscar colaborador ou curso...',
+                    text: (row) => `${row.userName} ${row.courseTitle} ${row.sectorName ?? ''}`,
+                  }}
+                  initialSort={{ key: 'situation', direction: 'asc' }}
+                  emptyMessage="Ninguém pendente neste recorte."
+                  itemLabel={{ singular: 'pendência', plural: 'pendências' }}
+                  dense
+                />
+              </section>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

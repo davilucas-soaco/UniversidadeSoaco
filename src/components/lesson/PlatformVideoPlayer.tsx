@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import {
   Captions,
   Check,
@@ -42,6 +42,7 @@ type YouTubePlayer = {
   mute(): void
   unMute(): void
   setPlaybackRate(rate: number): void
+  setPlaybackQuality?(quality: string): void
   loadVideoById(options: { videoId: string; startSeconds: number; suggestedQuality?: string }): void
   getPlayerState(): number
   getIframe(): HTMLIFrameElement
@@ -57,7 +58,9 @@ type VimeoTextTrack = { language: string; kind: string; label: string }
 type VimeoPlayer = {
   play(): Promise<void>
   pause(): Promise<void>
+  getPaused(): Promise<boolean>
   setCurrentTime(seconds: number): Promise<number>
+  getCurrentTime(): Promise<number>
   getDuration(): Promise<number>
   setVolume(volume: number): Promise<number>
   setPlaybackRate(rate: number): Promise<number>
@@ -183,9 +186,9 @@ const FALLBACK_LEVELS = ['hd1080', 'hd720', 'large']
 /** Ids aceitos por player.setQuality no Vimeo. */
 const VIMEO_QUALITY: Record<string, string> = {
   auto: 'auto',
-  highres: '4k',
-  hd2160: '4k',
-  hd1440: '2k',
+  highres: '4K',
+  hd2160: '4K',
+  hd1440: '2K',
   hd1080: '1080p',
   hd720: '720p',
   large: '540p',
@@ -235,17 +238,43 @@ export function PlatformVideoPlayer({
   title,
   className,
   onEnded,
+  onTime,
 }: {
   info: VideoEmbedInfo
   title: string
   className?: string
   onEnded?: () => void
+  /** Segundo atual do vídeo, avisado uma vez por segundo. */
+  onTime?: (seconds: number) => void
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const controlsRef = useRef<Controls | null>(null)
   const onEndedRef = useRef(onEnded)
+  const onTimeRef = useRef(onTime)
+  const lastSecond = useRef(-1)
+  const reportTimeRef = useRef<(seconds: number) => void>(() => {})
+  /** Enquanto o player ainda não chegou no ponto pedido, a minutagem antiga é ignorada. */
+  const seekLockRef = useRef<{ time: number; until: number } | null>(null)
+  const scrubbingRef = useRef(false)
+  const lastSeekAtRef = useRef(0)
+  const shownTimeRef = useRef<(seconds: number) => number>((seconds) => seconds)
+  shownTimeRef.current = (seconds: number) => {
+    const lock = seekLockRef.current
+    if (!lock) return seconds
+    if (performance.now() > lock.until || Math.abs(seconds - lock.time) < 1.25) {
+      seekLockRef.current = null
+      return seconds
+    }
+    return lock.time
+  }
+  reportTimeRef.current = (seconds: number) => {
+    const whole = Math.max(0, Math.floor(seconds))
+    if (whole === lastSecond.current) return
+    lastSecond.current = whole
+    onTimeRef.current?.(whole)
+  }
   const [state, setState] = useState<PlayerState>({
     ready: false,
     playing: false,
@@ -284,7 +313,8 @@ export function PlatformVideoPlayer({
 
   useEffect(() => {
     onEndedRef.current = onEnded
-  }, [onEnded])
+    onTimeRef.current = onTime
+  }, [onEnded, onTime])
 
   useEffect(() => {
     if (info.provider !== 'youtube') return
@@ -345,8 +375,10 @@ export function PlatformVideoPlayer({
           const sample = () => {
             const current = player.getPlaybackQuality()
             const levels = sortLevels(player.getAvailableQualityLevels?.() ?? [])
+            const seconds = shownTimeRef.current(player.getCurrentTime() || 0)
+            reportTimeRef.current(seconds)
             update({
-              current: player.getCurrentTime() || 0,
+              current: seconds,
               buffered: player.getVideoLoadedFraction() || 0,
               streaming: current in QUALITY_LEVELS ? current : null,
               ...(levels.length ? { levels } : {}),
@@ -412,7 +444,11 @@ export function PlatformVideoPlayer({
           controlsRef.current = {
             play: () => player.playVideo(),
             pause: () => player.pauseVideo(),
-            seek: (seconds) => player.seekTo(seconds, true),
+            seek: (seconds) => {
+              player.seekTo(seconds, true)
+              // Pausado, o quadro só troca se o player receber um pause logo depois do seek.
+              if (player.getPlayerState() !== YT_PLAYING) player.pauseVideo()
+            },
             setVolume: (value) => {
               desired.volume = value
               player.setVolume(value)
@@ -443,12 +479,11 @@ export function PlatformVideoPlayer({
               const start = player.getCurrentTime() || 0
               resume = player.getPlayerState() === YT_PLAYING
               reapply = true
-              window.requestAnimationFrame(() => {
-                player.loadVideoById({
-                  videoId: info.id,
-                  startSeconds: start,
-                  suggestedQuality: level === 'auto' ? 'default' : level,
-                })
+              if (level !== 'auto') player.setPlaybackQuality?.(level)
+              player.loadVideoById({
+                videoId: info.id,
+                startSeconds: start,
+                suggestedQuality: level === 'auto' ? 'default' : level,
               })
             },
             destroy: () => player.destroy(),
@@ -474,18 +509,46 @@ export function PlatformVideoPlayer({
               update({ tracks: list.map((item) => ({ id: `${item.language}|${item.kind}`, label: item.label || item.language })) }),
             )
             .catch(() => undefined)
-          player.on('play', () => update({ playing: true, ended: false }))
-          player.on('pause', () => update({ playing: false }))
+          let nudging = false
+          let seekSerial = 0
+          player.on('play', () => {
+            if (!nudging) update({ playing: true, ended: false })
+          })
+          player.on('pause', () => {
+            if (!nudging) update({ playing: false })
+          })
           player.on('ended', () => {
             update({ playing: false, ended: true })
             onEndedRef.current?.()
           })
-          player.on('timeupdate', (data) => update({ current: data.seconds ?? 0, duration: data.duration ?? 0 }))
+          player.on('timeupdate', (data) => {
+            const seconds = shownTimeRef.current(data.seconds ?? 0)
+            reportTimeRef.current(seconds)
+            update({ current: seconds, duration: data.duration ?? 0 })
+          })
           player.on('progress', (data) => update({ buffered: data.percent ?? 0 }))
           controlsRef.current = {
             play: () => void player.play(),
             pause: () => void player.pause(),
-            seek: (seconds) => void player.setCurrentTime(seconds),
+            seek: (seconds) => {
+              const serial = ++seekSerial
+              void player.setCurrentTime(seconds).then(() => {
+                window.setTimeout(async () => {
+                  if (serial !== seekSerial) return
+                  const paused = await player.getPaused().catch(() => false)
+                  if (!paused || serial !== seekSerial) return
+                  // Pausado, o Vimeo só troca o quadro depois de um play/pause.
+                  nudging = true
+                  await player.play().catch(() => undefined)
+                  if (serial !== seekSerial) {
+                    nudging = false
+                    return
+                  }
+                  await player.pause().catch(() => undefined)
+                  nudging = false
+                }, 180)
+              })
+            },
             setVolume: (value) => void player.setVolume(value / 100),
             setMuted: (value) => void player.setVolume(value ? 0 : 1),
             // Velocidade no Vimeo exige plano pago; sem ele o comando é ignorado.
@@ -497,7 +560,14 @@ export function PlatformVideoPlayer({
             },
             reload: () => {
               const qualityId = VIMEO_QUALITY[qualityRef.current] ?? 'auto'
-              void player.setQuality(qualityId).catch(() => undefined)
+              void (async () => {
+                const time = await player.getCurrentTime().catch(() => 0)
+                const paused = await player.getPaused().catch(() => true)
+                await player.setQuality(qualityId).catch(() => undefined)
+                // Reposiciona no mesmo instante para o novo arquivo começar a baixar agora.
+                await player.setCurrentTime(time).catch(() => undefined)
+                if (!paused) await player.play().catch(() => undefined)
+              })()
             },
             destroy: () => void player.destroy(),
           }
@@ -514,21 +584,13 @@ export function PlatformVideoPlayer({
     }
   }, [info.embedUrl, info.id, info.provider, title])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (skipQualityReload.current) {
       skipQualityReload.current = false
       return
     }
-    let cancelled = false
-    const frame = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        if (!cancelled) controlsRef.current?.reload()
-      })
-    })
-    return () => {
-      cancelled = true
-      window.cancelAnimationFrame(frame)
-    }
+    // O tamanho do iframe já foi aplicado neste frame: recarrega na hora, na qualidade pedida.
+    controlsRef.current?.reload()
   }, [quality])
 
   useEffect(() => {
@@ -550,7 +612,9 @@ export function PlatformVideoPlayer({
 
   const seekTo = (seconds: number) => {
     const target = Math.min(Math.max(0, seconds), state.duration || seconds)
+    seekLockRef.current = { time: target, until: performance.now() + 1500 }
     controlsRef.current?.seek(target)
+    reportTimeRef.current(target)
     setState((current) => ({ ...current, current: target }))
   }
 
@@ -629,7 +693,7 @@ export function PlatformVideoPlayer({
     else if (key === 'escape') setMenu(null)
   }
 
-  const timeAt = (event: MouseEvent<HTMLDivElement>) => {
+  const timeAt = (event: { clientX: number }) => {
     const bar = barRef.current
     if (!bar || state.duration <= 0) return null
     const rect = bar.getBoundingClientRect()
@@ -896,12 +960,47 @@ export function PlatformVideoPlayer({
           aria-valuemax={Math.floor(state.duration)}
           aria-valuenow={Math.floor(state.current)}
           aria-valuetext={`${formatClock(state.current)} de ${formatClock(state.duration)}`}
-          onClick={(event) => {
+          onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
+            if (event.button !== 0) return
+            const point = timeAt(event)
+            if (!point) return
+            event.preventDefault()
+            event.currentTarget.setPointerCapture(event.pointerId)
+            scrubbingRef.current = true
+            lastSeekAtRef.current = performance.now()
+            seekTo(point.time)
+          }}
+          onPointerMove={(event: PointerEvent<HTMLDivElement>) => {
+            const point = timeAt(event)
+            if (!scrubbingRef.current) {
+              setHover(point)
+              return
+            }
+            if (!point) return
+            setHover(point)
+            const now = performance.now()
+            if (now - lastSeekAtRef.current < 120) {
+              seekLockRef.current = { time: point.time, until: now + 1500 }
+              setState((current) => ({ ...current, current: point.time }))
+              return
+            }
+            lastSeekAtRef.current = now
+            seekTo(point.time)
+          }}
+          onPointerUp={(event: PointerEvent<HTMLDivElement>) => {
+            if (!scrubbingRef.current) return
+            scrubbingRef.current = false
             const point = timeAt(event)
             if (point) seekTo(point.time)
+            setHover(null)
           }}
-          onMouseMove={(event) => setHover(timeAt(event))}
-          onMouseLeave={() => setHover(null)}
+          onPointerCancel={() => {
+            scrubbingRef.current = false
+            setHover(null)
+          }}
+          onPointerLeave={() => {
+            if (!scrubbingRef.current) setHover(null)
+          }}
           className="group/bar relative flex h-4 cursor-pointer items-center"
         >
           <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-all group-hover/bar:h-1.5">

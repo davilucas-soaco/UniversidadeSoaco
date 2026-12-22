@@ -4,18 +4,21 @@ type SwitchProps = {
   checked: boolean
   onChange: (checked: boolean) => void
   label: string
+  disabled?: boolean
 }
 
-export function Switch({ checked, onChange, label }: SwitchProps) {
+export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
   return (
+    <span className={cn('inline-flex', disabled && 'cursor-not-allowed')}>
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'soaco-press relative h-6 w-11 shrink-0 rounded-full',
+        'soaco-press relative h-6 w-11 shrink-0 rounded-full disabled:pointer-events-none disabled:opacity-45',
         checked ? 'bg-accent' : 'bg-line',
       )}
     >
@@ -26,5 +29,6 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
         )}
       />
     </button>
+    </span>
   )
 }

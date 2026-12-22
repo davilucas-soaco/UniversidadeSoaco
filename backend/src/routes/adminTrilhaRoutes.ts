@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
 import { urlCapa } from '../utils/capaUrl.js'
 import { avisarNovosDestinatariosTrilha, destinatariosDaTrilha, novos } from '../services/notificacaoCursos.js'
+import { chaveDestino, prazoEmDiasUteis } from '../utils/diasUteis.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = Router()
@@ -21,13 +22,12 @@ const trilhaSchema = z
       classIds: z.array(z.number().int().positive()).max(200).default([]),
     }),
     mandatory: z.boolean().default(false),
-    dueDate: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Prazo inválido.')
-      .nullable()
-      .optional(),
+    dueBusinessDays: z.number().int().min(1, 'Informe pelo menos 1 dia útil.').max(365).nullable().optional(),
   })
   .superRefine((valor, ctx) => {
+    if (valor.mandatory && !valor.dueBusinessDays) {
+      ctx.addIssue({ code: 'custom', path: ['dueBusinessDays'], message: 'Defina o prazo da trilha obrigatória em dias úteis.' })
+    }
     if (valor.audience.sectorIds.length > 0 && valor.audience.classIds.length > 0) {
       ctx.addIssue({ code: 'custom', path: ['audience'], message: 'Destine a trilha a setores ou a classes, não aos dois.' })
     }
@@ -79,41 +79,57 @@ function toTrilhaAdmin(trilha: TrilhaAdmin) {
     },
     mandatory: trilha.obrigatorio,
     dueDate: trilha.prazo,
+    dueBusinessDays: trilha.prazoDiasUteis,
     createdAt: trilha.criadoEm.toISOString(),
     updatedAt: trilha.atualizadoEm.toISOString(),
   }
 }
 
-function alvosDoInput(input: TrilhaInput) {
+function alvosDoInput(audience: TrilhaInput['audience']) {
   return [
-    ...[...new Set(input.audience.userIds)].map((usuarioId) => ({ alvo: 'usuario', usuarioId })),
-    ...[...new Set(input.audience.sectorIds)].map((setorId) => ({ alvo: 'setor', setorId })),
-    ...[...new Set(input.audience.classIds)].map((classeId) => ({ alvo: 'classe', classeId })),
+    ...[...new Set(audience.userIds)].map((usuarioId) => ({ alvo: 'usuario', usuarioId })),
+    ...[...new Set(audience.sectorIds)].map((setorId) => ({ alvo: 'setor', setorId })),
+    ...[...new Set(audience.classIds)].map((classeId) => ({ alvo: 'classe', classeId })),
   ]
 }
 
+type DestinoTrilha = {
+  courseIds: string[]
+  audience: TrilhaInput['audience']
+  mandatory: boolean
+  dueBusinessDays?: number | null
+}
+
 /** Grava cursos, público e as atribuições derivadas (cada curso × cada alvo) da trilha. */
-async function sincronizarTrilha(tx: Prisma.TransactionClient, trilhaId: string, input: TrilhaInput, autorId: string) {
-  const alvos = alvosDoInput(input)
+async function sincronizarTrilha(tx: Prisma.TransactionClient, trilhaId: string, input: DestinoTrilha, autorId: string) {
+  const alvos = alvosDoInput(input.audience)
+  const dias = input.mandatory ? (input.dueBusinessDays ?? null) : null
+  const anteriores = await tx.atribuicao.findMany({ where: { trilhaId } })
+  const inicio = new Map(anteriores.map((item) => [`${item.cursoId}:${chaveDestino(item)}`, item.criadoEm]))
+  const agora = new Date()
   await Promise.all([
     tx.trilhaCurso.deleteMany({ where: { trilhaId } }),
     tx.trilhaAlvo.deleteMany({ where: { trilhaId } }),
     tx.atribuicao.deleteMany({ where: { trilhaId } }),
   ])
   await tx.trilhaCurso.createMany({ data: input.courseIds.map((cursoId, ordem) => ({ trilhaId, cursoId, ordem })) })
-  await tx.trilhaAlvo.createMany({ data: alvos.map((alvo) => ({ ...alvo, trilhaId })) })
-  await tx.atribuicao.createMany({
-    data: input.courseIds.flatMap((cursoId) =>
-      alvos.map((alvo) => ({
+  if (alvos.length > 0) await tx.trilhaAlvo.createMany({ data: alvos.map((alvo) => ({ ...alvo, trilhaId })) })
+  const atribuicoes = input.courseIds.flatMap((cursoId) =>
+    alvos.map((alvo) => {
+      const criadoEm = inicio.get(`${cursoId}:${chaveDestino(alvo)}`) ?? agora
+      return {
         ...alvo,
         cursoId,
         trilhaId,
         obrigatorio: input.mandatory,
-        prazo: input.mandatory ? (input.dueDate ?? null) : null,
+        prazoDiasUteis: dias,
+        prazo: dias ? prazoEmDiasUteis(criadoEm, dias) : null,
         atribuidoPorId: autorId,
-      })),
-    ),
-  })
+        criadoEm,
+      }
+    }),
+  )
+  if (atribuicoes.length > 0) await tx.atribuicao.createMany({ data: atribuicoes })
 }
 
 function naoEncontrado(error: unknown) {
@@ -158,7 +174,8 @@ async function salvarTrilha(req: Request, res: Response, trilhaId: string | null
     sequenciaObrigatoria: input.sequential,
     geraCertificado: input.certificate,
     obrigatorio: input.mandatory,
-    prazo: input.mandatory ? (input.dueDate ?? null) : null,
+    prazoDiasUteis: input.mandatory ? (input.dueBusinessDays ?? null) : null,
+    prazo: input.mandatory && input.dueBusinessDays ? prazoEmDiasUteis(new Date(), input.dueBusinessDays) : null,
   }
   const antes = trilhaId ? await destinatariosDaTrilha(trilhaId) : new Set<string>()
   try {
@@ -188,6 +205,75 @@ router.post(
 router.put(
   '/:id',
   asyncHandler((req, res) => salvarTrilha(req, res, req.params.id)),
+)
+
+const destinacaoSchema = z
+  .object({
+    audience: z.object({
+      userIds: z.array(z.string()).max(2000).default([]),
+      sectorIds: z.array(z.number().int().positive()).max(200).default([]),
+      classIds: z.array(z.number().int().positive()).max(200).default([]),
+    }),
+    mandatory: z.boolean().default(false),
+    dueBusinessDays: z.number().int().min(1, 'Informe pelo menos 1 dia útil.').max(365).nullable().optional(),
+  })
+  .superRefine((valor, ctx) => {
+    if (valor.audience.sectorIds.length > 0 && valor.audience.classIds.length > 0) {
+      ctx.addIssue({ code: 'custom', path: ['audience'], message: 'Destine a trilha a setores ou a classes, não aos dois.' })
+    }
+    if (valor.mandatory && !valor.dueBusinessDays) {
+      ctx.addIssue({ code: 'custom', path: ['dueBusinessDays'], message: 'Defina o prazo da trilha obrigatória em dias úteis.' })
+    }
+  })
+
+router.patch(
+  '/:id/destinacao',
+  asyncHandler(async (req, res) => {
+    const parsed = destinacaoSchema.safeParse(req.body)
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos.' })
+      return
+    }
+    const trilhaId = req.params.id
+    const atual = await prisma.trilha.findUnique({
+      where: { id: trilhaId },
+      select: { cursos: { orderBy: { ordem: 'asc' }, select: { cursoId: true } } },
+    })
+    if (!atual) {
+      res.status(404).json({ error: 'Trilha não encontrada.' })
+      return
+    }
+    const dias = parsed.data.mandatory ? (parsed.data.dueBusinessDays ?? null) : null
+    const input = {
+      audience: parsed.data.audience,
+      mandatory: parsed.data.mandatory,
+      dueBusinessDays: dias,
+      courseIds: atual.cursos.map((item) => item.cursoId),
+    }
+    const antes = await destinatariosDaTrilha(trilhaId)
+    try {
+      const trilha = await prisma.$transaction(async (tx) => {
+        await tx.trilha.update({
+          where: { id: trilhaId },
+          data: {
+            obrigatorio: input.mandatory,
+            prazoDiasUteis: dias,
+            prazo: dias ? prazoEmDiasUteis(new Date(), dias) : null,
+          },
+        })
+        await sincronizarTrilha(tx, trilhaId, input, req.user!.sub)
+        return tx.trilha.findUniqueOrThrow({ where: { id: trilhaId }, include: trilhaInclude })
+      })
+      res.json({ trail: toTrilhaAdmin(trilha) })
+      avisarNovosDestinatariosTrilha(trilhaId, novos(antes, await destinatariosDaTrilha(trilhaId)))
+    } catch (error) {
+      if (naoEncontrado(error)) {
+        res.status(400).json({ error: 'Colaborador, setor ou classe não encontrado.' })
+        return
+      }
+      throw error
+    }
+  }),
 )
 
 router.delete(

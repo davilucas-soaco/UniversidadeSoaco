@@ -15,7 +15,7 @@ export const CORES = {
   painel: '#f8fafc',
 }
 
-export const FONTE = "'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+export const FONTE = "Monda, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
 export function escapar(valor: string) {
   return valor
@@ -54,6 +54,7 @@ export function layoutEmailUniversidade({ preheader, selo, titulo, subtitulo, co
   <meta name="color-scheme" content="light" />
   <meta name="supported-color-schemes" content="light" />
   <title>${escapar(titulo)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Monda:wght@400;700&display=swap" rel="stylesheet" />
 </head>
 <body style="margin:0;padding:0;background:${CORES.fundo};font-family:${FONTE};-webkit-font-smoothing:antialiased;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapar(preheader)}</div>

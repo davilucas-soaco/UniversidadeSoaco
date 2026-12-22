@@ -37,15 +37,15 @@ export function LoginPage() {
   }
 
   return (
-    <AuthShell title="Acesse sua conta" subtitle="Entre com o e-mail corporativo e a sua senha.">
+    <AuthShell title="Acesse sua conta" subtitle="Entre com o e-mail ou o usuário e a sua senha.">
       <form onSubmit={(event) => void onSubmit(event)} className="mt-8 flex flex-col gap-4" noValidate>
         <label className="relative block">
-          <span className="sr-only">E-mail</span>
+          <span className="sr-only">E-mail ou usuário</span>
           <Mail size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />
           <input
-            type="email"
+            type="text"
             autoComplete="username"
-            placeholder="nome@soaco.com.br"
+            placeholder="E-mail ou usuário"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             className={authFieldClass}

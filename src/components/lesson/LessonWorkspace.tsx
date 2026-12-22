@@ -4,12 +4,11 @@ import {
   Download,
   FileText,
   MessageSquare,
-  Paperclip,
   Star,
   Trash2,
 } from 'lucide-react'
 import { CourseReviewsPanel } from '@/components/lesson/CourseReviewsPanel'
-import { Avatar } from '@/components/ui/Avatar'
+import { LessonComments } from '@/components/lesson/LessonComments'
 import { useSessionUser } from '@/context/AuthContext'
 import { useFeedback } from '@/context/FeedbackContext'
 import { cn } from '@/lib/cn'
@@ -18,12 +17,36 @@ import type { Course } from '@/types'
 export type WorkspaceTab = 'overview' | 'reviews' | 'discussion' | 'notes'
 
 export type LessonNote = { id: string; time: string; text: string }
-export type DiscussionPost = { id: string; author: string; initials: string; role: string; text: string; when: string }
+export type DiscussionReply = {
+  id: string
+  author: string
+  initials: string
+  role: string
+  text: string
+  createdAt: number
+  likes: number
+  liked: boolean
+  disliked: boolean
+}
+
+export type DiscussionPost = {
+  id: string
+  author: string
+  initials: string
+  role: string
+  text: string
+  when: string
+  createdAt?: number
+  likes?: number
+  liked?: boolean
+  disliked?: boolean
+  replies?: DiscussionReply[]
+}
 
 const tabs: { value: WorkspaceTab; label: string; Icon: typeof FileText }[] = [
   { value: 'overview', label: 'Visão geral', Icon: FileText },
   { value: 'reviews', label: 'Avaliações', Icon: Star },
-  { value: 'discussion', label: 'Discussão', Icon: MessageSquare },
+  { value: 'discussion', label: 'Comentários', Icon: MessageSquare },
   { value: 'notes', label: 'Anotações', Icon: Bookmark },
 ]
 
@@ -35,8 +58,10 @@ type LessonWorkspaceProps = {
   onAddNote: (text: string) => void
   onDeleteNote: (id: string) => void
   posts: DiscussionPost[]
-  onPublish: (text: string) => void
+  onPostsChange: (posts: DiscussionPost[]) => void
   currentClock: string
+  /** Simulação da gestão: comentários e avaliações só para consulta. */
+  readOnly?: boolean
 }
 
 export function LessonWorkspace({
@@ -47,13 +72,13 @@ export function LessonWorkspace({
   onAddNote,
   onDeleteNote,
   posts,
-  onPublish,
+  onPostsChange,
   currentClock,
+  readOnly = false,
 }: LessonWorkspaceProps) {
-  const { showComingSoon, showToast } = useFeedback()
+  const { showToast } = useFeedback()
   const user = useSessionUser()
   const [noteDraft, setNoteDraft] = useState('')
-  const [postDraft, setPostDraft] = useState('')
 
   return (
     <div className="flex flex-col gap-6 rounded-xl border border-line bg-surface p-6 shadow-xl">
@@ -75,6 +100,9 @@ export function LessonWorkspace({
             {value === 'notes' && notes.length ? (
               <span className="rounded-full bg-fill px-1.5 text-[10px] text-muted">{notes.length}</span>
             ) : null}
+            {value === 'discussion' && posts.length ? (
+              <span className="rounded-full bg-fill px-1.5 text-[10px] text-muted">{posts.length}</span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -88,67 +116,9 @@ export function LessonWorkspace({
         </div>
       ) : null}
 
-      {tab === 'reviews' ? <CourseReviewsPanel courseId={course.id} /> : null}
+      {tab === 'reviews' ? <CourseReviewsPanel courseId={course.id} readOnly={readOnly} /> : null}
 
-      {tab === 'discussion' ? (
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-base font-bold text-ink">Discussão da turma</h3>
-            <span className="rounded-full border border-line bg-fill px-2.5 py-0.5 font-display text-[11px] text-muted">
-              Resposta em ~2h
-            </span>
-          </div>
-          <div className="rounded-xl border border-line bg-elevated p-4">
-            <textarea
-              value={postDraft}
-              onChange={(event) => setPostDraft(event.target.value)}
-              placeholder="Tem alguma dúvida sobre esta aula? Compartilhe com a turma e com o instrutor..."
-              rows={3}
-              className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted/70 focus:border-accent/60 focus:outline-none"
-            />
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => showComingSoon('Anexar arquivo', 'O envio de anexos será habilitado com o Storage privado na próxima fase.')}
-                className="flex items-center gap-1.5 text-xs text-muted hover:text-ink"
-              >
-                <Paperclip size={16} /> Anexar foto ou arquivo
-              </button>
-              <button
-                type="button"
-                disabled={!postDraft.trim()}
-                onClick={() => {
-                  onPublish(postDraft.trim())
-                  setPostDraft('')
-                }}
-                className="rounded-lg bg-accent px-4 py-2 font-display text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-40"
-              >
-                Publicar dúvida
-              </button>
-            </div>
-          </div>
-          <div className="flex flex-col gap-3">
-            {posts.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-                Nenhuma dúvida publicada nesta aula ainda.
-              </p>
-            ) : null}
-            {posts.map((post) => (
-              <div key={post.id} className="flex gap-3 rounded-xl border border-line bg-elevated p-4">
-                <Avatar name={post.author} initials={post.initials} size="md" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-sm font-semibold text-ink">{post.author}</span>
-                    <span className="text-xs text-muted">{post.role}</span>
-                    <span className="ml-auto text-[11px] text-muted">{post.when}</span>
-                  </div>
-                  <p className="mt-1 text-sm leading-relaxed text-ink/90">{post.text}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
+      {tab === 'discussion' ? <LessonComments posts={posts} onChange={onPostsChange} readOnly={readOnly} /> : null}
 
       {tab === 'notes' ? (
         <div className="flex flex-col gap-4">

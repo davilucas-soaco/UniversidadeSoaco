@@ -11,7 +11,6 @@ import {
   Pause,
   Play,
   PlayCircle,
-  RectangleHorizontal,
   RotateCcw,
   RotateCw,
   Settings,
@@ -69,7 +68,6 @@ export function MediaHub({
   const { showToast } = useFeedback()
   const [speedIndex, setSpeedIndex] = useState(1)
   const [page, setPage] = useState(1)
-  const [cinema, setCinema] = useState(false)
   const [documentIndex, setDocumentIndex] = useState(0)
   const barRef = useRef<HTMLDivElement>(null)
   // Aulas vindas de etapas têm vídeo e documentos próprios; as demais usam o conteúdo do curso.
@@ -147,28 +145,16 @@ export function MediaHub({
             </button>
           ) : null}
         </div>
-        <div className="flex items-center gap-3 font-display text-xs text-muted">
-          {embed ? (
-            <span className="hidden font-display text-xs text-muted sm:inline">Player da plataforma</span>
-          ) : staged && lesson.kind === 'quiz' ? (
-            <span className="inline-flex items-center gap-1.5 font-display text-xs font-semibold text-accent">
-              <ListChecks size={15} /> Prova da etapa
-            </span>
-          ) : (
-            <span className="hidden items-center gap-1.5 sm:inline-flex">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
-              1080p · {speed}x
-            </span>
-          )}
-          <button
-            type="button"
-            title="Modo cinema"
-            onClick={() => setCinema((value) => !value)}
-            className={cn('p-1 transition-colors hover:text-accent', cinema && 'text-accent')}
-          >
-            <RectangleHorizontal size={18} />
-          </button>
-        </div>
+        {embed ? null : staged && lesson.kind === 'quiz' ? (
+          <span className="inline-flex items-center gap-1.5 font-display text-xs font-semibold text-accent">
+            <ListChecks size={15} /> Prova da etapa
+          </span>
+        ) : (
+          <span className="hidden items-center gap-1.5 font-display text-xs text-muted sm:inline-flex">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+            1080p · {speed}x
+          </span>
+        )}
       </div>
 
       {staged && lesson.kind === 'quiz' && lesson.exam && lesson.stageId && onExamSubmitted ? (
@@ -181,7 +167,13 @@ export function MediaHub({
           onSubmitted={onExamSubmitted}
         />
       ) : mode === 'video' && embed && embed.provider !== 'loom' ? (
-        <PlatformVideoPlayer key={embed.embedUrl} info={embed} title={lesson.title} onEnded={onFinish} />
+        <PlatformVideoPlayer
+          key={embed.embedUrl}
+          info={embed}
+          title={lesson.title}
+          onEnded={onFinish}
+          onTime={onElapsedChange}
+        />
       ) : mode === 'video' && embed ? (
         <VideoEmbed info={embed} title={lesson.title} className="rounded-none" />
       ) : mode === 'video' && lesson.kind === 'quiz' ? (
@@ -211,7 +203,7 @@ export function MediaHub({
         <div
           className={cn(
             'group relative flex w-full flex-col justify-between overflow-hidden bg-black select-none ring-1 ring-white/5',
-            cinema ? 'aspect-[21/9]' : 'aspect-video',
+            'aspect-video',
           )}
         >
           <div className="absolute inset-0 opacity-80">

@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
-  Award,
   BadgeCheck,
   CheckCircle2,
-  Clock3,
   CloudCheck,
   Download,
   GraduationCap,
   Lock,
-  Medal,
-  NotebookPen,
   Share2,
 } from 'lucide-react'
 import { CertificateModal } from '@/components/certificates/CertificateModal'
+import { DeadlineLockNotice } from '@/components/content/DeadlineLockNotice'
+import { BackButton } from '@/components/ui/BackButton'
 import { Button } from '@/components/ui/Button'
 import { CourseCompletedActions, CourseCompletedModal } from '@/components/lesson/CourseCompletedActions'
 import { CurriculumPanel } from '@/components/lesson/CurriculumPanel'
@@ -37,6 +35,7 @@ import { api } from '@/lib/api'
 import { certificateFor, type CertificateData } from '@/lib/certificate'
 import { formatClock } from '@/lib/format'
 import { nextStepAfter } from '@/lib/nextCourse'
+import { isStudentPreview, studentPreviewPath } from '@/lib/studentPreview'
 import { cn } from '@/lib/cn'
 import type { Course, CourseModule, ExamSubmitResult, Lesson } from '@/types'
 
@@ -60,6 +59,7 @@ function applyState(base: CourseModule[], doneIds: string[]) {
 
 function LessonView({ course: initialCourse }: { course: Course }) {
   const navigate = useNavigate()
+  const preview = isStudentPreview(useLocation().search)
   const { showToast } = useFeedback()
   const { reload: reloadCatalog, courses: catalogCourses } = useCatalog()
   const { trails } = useTrails()
@@ -180,8 +180,8 @@ function LessonView({ course: initialCourse }: { course: Course }) {
   const completedActions = {
     next: nextStep,
     hasCertificate: Boolean(certificate),
-    onNext: (courseId: string) => navigate(`/aula/${courseId}`),
-    onTrail: (trailId: string) => navigate(`/trilha/${trailId}`),
+    onNext: (courseId: string) => navigate(studentPreviewPath(`/aula/${courseId}`, preview)),
+    onTrail: (trailId: string) => navigate(studentPreviewPath(`/trilha/${trailId}`, preview)),
     onCertificate: () => {
       setJustCompleted(false)
       setShownCertificate(certificate)
@@ -228,23 +228,7 @@ function LessonView({ course: initialCourse }: { course: Course }) {
   const deleteNote = (id: string) =>
     setState((value) => ({ ...value, notes: value.notes.filter((note) => note.id !== id) }))
 
-  const publish = (text: string) => {
-    setState((value) => ({
-      ...value,
-      posts: [
-        {
-          id: `post-${Date.now()}`,
-          author: user.name,
-          initials: user.initials,
-          role: user.jobTitle,
-          text,
-          when: 'agora',
-        },
-          ...value.posts.filter((post) => !isSamplePost(post)),
-      ],
-    }))
-    showToast('Dúvida publicada para a turma.')
-  }
+  const updatePosts = (next: DiscussionPost[]) => setState((value) => ({ ...value, posts: next }))
 
   if (!currentLesson || !currentModule) return null
 
@@ -266,6 +250,12 @@ function LessonView({ course: initialCourse }: { course: Course }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col pb-12">
+      <BackButton fallback="/conteudos" className="mb-4" />
+      {preview ? (
+        <p className="mb-4 rounded-xl border border-line bg-fill px-4 py-2 text-xs text-muted">
+          Simulação da visão do aluno. Comentários e avaliações ficam só para consulta.
+        </p>
+      ) : null}
       <div className="mb-4 flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <nav data-tour="lesson-breadcrumb" className="flex flex-wrap items-center gap-2 font-display text-xs text-muted" aria-label="Navegação">
           <Link to="/conteudos" className="flex items-center gap-1 text-ink/80 transition-colors hover:text-accent">
@@ -279,23 +269,15 @@ function LessonView({ course: initialCourse }: { course: Course }) {
             {staged ? `Etapa ${stageLabel}` : `Módulo ${currentModuleIndex + 1}`}
           </span>
         </nav>
-        <div className="flex items-center gap-2 self-start md:self-auto">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/15 px-3 py-1 font-display text-[11px] font-semibold tracking-wide text-accent">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-            {course.category}
-          </span>
-          {course.mandatory ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-elevated px-3 py-1 font-display text-[11px] font-medium text-ink/80">
-              <Award size={14} className="text-accent" />
-              Obrigatório
-            </span>
-          ) : null}
+        <div className="flex items-center gap-3 self-start text-xs text-muted md:self-auto">
+          <span>{course.category}</span>
+          {course.mandatory ? <span>Obrigatório</span> : null}
         </div>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-6 lg:col-span-8">
-          <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
+          <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-elevated shadow-card">
             <div data-tour="lesson-media">
               <MediaHub
                 key={staged ? currentLesson.id : undefined}
@@ -325,36 +307,15 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                   <h1 className="font-display text-2xl leading-snug font-bold tracking-tight text-ink lg:text-[28px]">
                     {currentLesson.title}
                   </h1>
-                  <div className="flex flex-wrap items-center gap-3 font-display text-xs text-ink/80">
-                    <span className="flex items-center gap-1">
-                      <Clock3 size={16} className="text-accent" />
-                      {lessonDetail}
-                    </span>
-                    <span className="text-muted/50">•</span>
-                    <span className="flex items-center gap-1 font-semibold text-accent">
-                      <Medal size={16} /> {staged ? `+${course.points} pts ao concluir o curso` : `+${lessonPoints} pts`}
-                    </span>
-                    {course.certificate?.enabled !== false ? (
-                      <>
-                        <span className="text-muted/50">•</span>
-                        <span className="flex items-center gap-1">
-                          <BadgeCheck size={16} className="text-accent" /> Certificação
-                        </span>
-                      </>
-                    ) : null}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                    <span>{lessonDetail}</span>
+                    <span>{staged ? `+${course.points} pts ao concluir o curso` : `+${lessonPoints} pts`}</span>
+                    {course.certificate?.enabled !== false ? <span>Certificação</span> : null}
                   </div>
                 </div>
                 {examStage ? (
-                  <span
-                    className={cn(
-                      'flex items-center gap-2 self-start rounded-xl px-4 py-3 font-display text-sm font-semibold xl:self-center',
-                      currentLesson.done
-                        ? 'border border-emerald-500/40 bg-emerald-950 text-emerald-300'
-                        : 'border border-line bg-elevated text-muted',
-                    )}
-                  >
-                    <CheckCircle2 size={20} />
-                    {currentLesson.done ? 'Aprovado · etapa concluída' : 'Seja aprovado na prova para concluir'}
+                  <span className="self-start text-sm text-muted xl:self-center">
+                    {currentLesson.done ? 'Aprovado. Etapa concluída.' : 'A aprovação na prova conclui a etapa.'}
                   </span>
                 ) : (
                   <button
@@ -363,10 +324,10 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                     disabled={completing}
                     title={currentLesson.done ? 'Clique para desfazer a conclusão' : undefined}
                     className={cn(
-                      'flex items-center gap-2 self-start rounded-xl px-4 py-3 font-display text-sm font-semibold shadow-lg transition-all active:scale-95 disabled:opacity-60 xl:self-center',
+                      'flex items-center gap-2 self-start rounded-xl px-4 py-3 text-sm font-medium transition-colors disabled:opacity-60 xl:self-center',
                       currentLesson.done
-                        ? 'border border-emerald-500/40 bg-emerald-950 text-emerald-300'
-                        : 'bg-accent text-accent-ink shadow-accent/20 hover:brightness-110',
+                        ? 'border border-line bg-fill text-ink'
+                        : 'bg-accent text-accent-ink hover:bg-accent-strong',
                     )}
                   >
                     {completing ? <Spinner className="h-5 w-5" /> : <CheckCircle2 size={20} />}
@@ -387,18 +348,11 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                     <button
                       type="button"
                       onClick={() => showToast('Download do material iniciado.')}
-                      className="flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-2 font-display text-xs text-ink/90 transition-colors hover:bg-fill"
+                      className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-ink transition-colors hover:bg-fill"
                     >
-                      <Download size={18} className="text-accent" /> Material (PDF)
+                      <Download size={16} className="text-muted" /> Material (PDF)
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setTab('notes')}
-                    className="flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-2 font-display text-xs text-ink/90 transition-colors hover:bg-fill"
-                  >
-                    <NotebookPen size={18} className="text-accent" /> Notas
-                  </button>
                   <button
                     type="button"
                     onClick={async () => {
@@ -409,13 +363,13 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                         showToast('Não foi possível copiar o link.')
                       }
                     }}
-                    className="flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-2 font-display text-xs text-ink/90 transition-colors hover:bg-fill"
+                    className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-ink transition-colors hover:bg-fill"
                   >
-                    <Share2 size={18} className="text-accent" /> Compartilhar
+                    <Share2 size={16} className="text-muted" /> Compartilhar
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-muted">
-                  <CloudCheck size={16} className="text-emerald-400" />
+                  <CloudCheck size={16} />
                   <span>Salvo automaticamente</span>
                 </div>
               </div>
@@ -431,8 +385,9 @@ function LessonView({ course: initialCourse }: { course: Course }) {
               onAddNote={addNote}
               onDeleteNote={deleteNote}
               posts={posts}
-              onPublish={publish}
+              onPostsChange={updatePosts}
               currentClock={formatClock(elapsed)}
+              readOnly={preview}
             />
           </div>
         </div>
@@ -467,9 +422,9 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                   showToast(`Conclua antes "${item.lockedBy.courseTitle}" para liberar este curso.`)
                   return
                 }
-                navigate(`/aula/${item.id}`)
+                navigate(studentPreviewPath(`/aula/${item.id}`, preview))
               }}
-              onOpenTrail={() => navigate(`/trilha/${currentTrail.id}`)}
+              onOpenTrail={() => navigate(studentPreviewPath(`/trilha/${currentTrail.id}`, preview))}
               onCertificate={setShownCertificate}
             >
               <CurriculumPanel
@@ -553,15 +508,28 @@ export function LessonPage() {
       </div>
     )
   }
+  if (course.deadlineLock) return <DeadlineLockedCourse course={course} businessDays={course.deadlineLock.businessDays} />
   if (course.lockedBy) return <LockedCourse course={course} lock={course.lockedBy} />
   return <LessonView key={course.id} course={course} />
+}
+
+function DeadlineLockedCourse({ course, businessDays }: { course: Course; businessDays: number }) {
+  return (
+    <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-2 py-16 text-center">
+      <BackButton fallback="/conteudos" className="self-start" />
+      <h1 className="mt-4 font-display text-2xl font-bold text-ink">{course.title}</h1>
+      <DeadlineLockNotice businessDays={businessDays} />
+    </div>
+  )
 }
 
 /** Curso de trilha sequencial que ainda espera a conclusão do anterior. */
 function LockedCourse({ course, lock }: { course: Course; lock: NonNullable<Course['lockedBy']> }) {
   const navigate = useNavigate()
+  const preview = isStudentPreview(useLocation().search)
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-5 py-16 text-center">
+      <BackButton fallback="/conteudos" className="self-start" />
       <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-line bg-elevated text-accent shadow-card">
         <Lock size={28} />
       </span>
@@ -573,8 +541,8 @@ function LockedCourse({ course, lock }: { course: Course; lock: NonNullable<Cour
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
-        <Button onClick={() => navigate(`/aula/${lock.courseId}`)}>Ir para {lock.courseTitle}</Button>
-        <Button variant="secondary" onClick={() => navigate(`/trilha/${lock.trailId}`)}>
+        <Button onClick={() => navigate(studentPreviewPath(`/aula/${lock.courseId}`, preview))}>Ir para {lock.courseTitle}</Button>
+        <Button variant="secondary" onClick={() => navigate(studentPreviewPath(`/trilha/${lock.trailId}`, preview))}>
           Ver a trilha
         </Button>
       </div>

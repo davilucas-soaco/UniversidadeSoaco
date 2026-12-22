@@ -47,7 +47,7 @@ export function hoursLabel(hours: number) {
   const total = Math.round(hours * 60)
   const h = Math.floor(total / 60)
   const min = total % 60
-  const parts = [h ? `${h} ${h === 1 ? 'hora' : 'horas'}` : '', min ? `${min} minutos` : ''].filter(Boolean)
+  const parts = [h ? `${h} ${h === 1 ? 'hora' : 'horas'}` : '', min ? `${min} ${min === 1 ? 'minuto' : 'minutos'}` : ''].filter(Boolean)
   return parts.join(' e ') || '0 horas'
 }
 

@@ -130,19 +130,13 @@ export function CurriculumPanel({
       {rail ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute z-[1] w-0.5 -translate-x-1/2 rounded-full bg-line"
+          className="pointer-events-none absolute z-[1] w-px -translate-x-1/2 bg-line"
           style={{ left: rail.x, top: rail.top, height: rail.height }}
         >
           <div
-            className="absolute inset-x-0 top-0 rounded-full bg-gradient-to-b from-emerald-400 to-accent shadow-[0_0_10px_var(--soaco-accent)] transition-[height] duration-700 ease-out motion-reduce:transition-none"
+            className="absolute inset-x-0 top-0 bg-ink/35 transition-[height] duration-700 ease-out motion-reduce:transition-none"
             style={{ height: shownFill }}
           />
-          {!complete ? (
-            <span
-              className="absolute left-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_12px_var(--soaco-accent)] transition-[top] duration-700 ease-out motion-safe:animate-pulse motion-reduce:transition-none"
-              style={{ top: shownFill }}
-            />
-          ) : null}
         </div>
       ) : null}
       <div className={cn('flex flex-col', embedded ? 'gap-0.5' : 'divide-y divide-line')}>
@@ -180,20 +174,16 @@ export function CurriculumPanel({
                     ref={circleRef('module', module.id)}
                     className={cn(
                       'relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
-                      done
-                        ? 'border-emerald-500/40 bg-emerald-950 text-emerald-400'
-                        : current
-                          ? 'border-accent/40 bg-accent/20 text-accent'
-                          : 'border-line bg-fill text-muted',
+                      done || current ? 'border-ink bg-ink text-canvas' : 'border-line bg-elevated text-muted',
                     )}
                   >
                     {done ? <Check size={15} strokeWidth={3} /> : locked ? <Lock size={13} /> : <CircleDashed size={15} />}
                   </div>
                   <div className="flex flex-col">
-                    <span className={cn('font-display text-sm font-semibold', current ? 'font-bold text-accent' : 'text-ink')}>
+                    <span className={cn('text-sm text-ink', current ? 'font-medium' : 'font-normal')}>
                       {module.title}
                     </span>
-                    <span className={cn('font-display text-[11px]', done ? 'font-semibold text-emerald-400' : 'text-muted')}>
+                    <span className="text-xs text-muted">
                       {stages
                         ? module.lessons.length > 1
                           ? `${module.lessons.length} subetapas`
@@ -203,7 +193,7 @@ export function CurriculumPanel({
                   </div>
                 </div>
                 {flat ? null : (
-                  <ChevronDown size={20} className={cn('transition-transform', expanded && 'rotate-180', current ? 'text-accent' : 'text-muted')} />
+                  <ChevronDown size={18} className={cn('text-muted transition-transform', expanded && 'rotate-180')} />
                 )}
               </button>
 
@@ -232,15 +222,13 @@ export function CurriculumPanel({
                             ref={circleRef('lesson', lesson.id)}
                             className={cn(
                               'relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
-                              active
-                                ? 'border-transparent bg-accent text-accent-ink ring-4 ring-accent/20'
-                                : lesson.done
-                                  ? 'border-emerald-500/50 bg-emerald-950 text-emerald-400'
-                                  : 'border-line bg-fill text-muted',
+                              active || lesson.done
+                                ? 'border-ink bg-ink text-canvas'
+                                : 'border-line bg-elevated text-muted',
                             )}
                           >
                             {active ? (
-                              <Volume2 size={14} className={cn(playing && 'animate-pulse')} />
+                              <Volume2 size={13} />
                             ) : lesson.done ? (
                               <Check size={13} strokeWidth={3} />
                             ) : lessonLocked(lesson) ? (
@@ -256,13 +244,13 @@ export function CurriculumPanel({
                           <div className="flex min-w-0 flex-1 flex-col">
                             <span
                               className={cn(
-                                'truncate font-display text-xs transition-colors',
-                                active ? 'font-bold text-ink' : lesson.done ? 'text-ink' : 'text-muted group-hover:text-accent',
+                                'truncate text-sm transition-colors',
+                                active ? 'font-medium text-ink' : 'text-ink',
                               )}
                             >
                               {lesson.title}
                             </span>
-                            <div className="mt-0.5 flex items-center gap-2 font-display text-[11px] text-muted">
+                            <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
                               {stages ? (
                                 <span>{lessonMeta(lesson)}</span>
                               ) : active ? (
@@ -280,7 +268,7 @@ export function CurriculumPanel({
                                 <>
                                   <span>·</span>
                                   {lesson.done ? (
-                                    <span className="font-semibold text-emerald-400">Concluído</span>
+                                    <span>Concluído</span>
                                   ) : lessonLocked(lesson) ? (
                                     <span>Bloqueada</span>
                                   ) : lesson.kind === 'quiz' ? (

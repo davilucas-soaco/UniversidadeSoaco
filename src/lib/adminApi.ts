@@ -27,6 +27,10 @@ export const courseAdminApi = {
   update: (id: string, input: AdminCourseInput) =>
     api<{ course: AdminCourse; stageIds: Record<string, string> }>(`/admin/cursos/${id}`, { method: 'PUT', body: input }),
   remove: (id: string) => api(`/admin/cursos/${id}`, { method: 'DELETE' }),
+  assign: (
+    id: string,
+    input: { audience: AdminCourseInput['audience']; mandatory: boolean; dueBusinessDays: number | null },
+  ) => api<{ course: AdminCourse }>(`/admin/cursos/${id}/destinacao`, { method: 'PATCH', body: input }).then((data) => data.course),
   uploadCover: (id: string, file: File) => {
     const form = new FormData()
     form.append('file', file)
@@ -44,6 +48,17 @@ export const courseAdminApi = {
     api<{ course: AdminCourse }>(`/admin/cursos/${id}/documentos/${documentId}`, { method: 'DELETE' }).then(
       (data) => data.course,
     ),
+  videoDuration: (url: string) =>
+    api<{ seconds: number | null }>(`/admin/cursos/medidas/video?url=${encodeURIComponent(url)}`).then((data) => data.seconds),
+  documentReading: (documentId: string) =>
+    api<{ seconds: number | null }>(`/admin/cursos/medidas/documento/${documentId}`).then((data) => data.seconds),
+  fileReading: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return api<{ seconds: number | null }>('/admin/cursos/medidas/leitura', { method: 'POST', body: form }).then(
+      (data) => data.seconds,
+    )
+  },
 }
 
 /** Trilhas de cursos (administrador e gestor de conteúdo). */
@@ -55,6 +70,10 @@ export const trailAdminApi = {
   update: (id: string, input: AdminTrailInput) =>
     api<{ trail: AdminTrail }>(`/admin/trilhas/${id}`, { method: 'PUT', body: input }).then((data) => data.trail),
   remove: (id: string) => api(`/admin/trilhas/${id}`, { method: 'DELETE' }),
+  assign: (
+    id: string,
+    input: { audience: AdminTrailInput['audience']; mandatory: boolean; dueBusinessDays: number | null },
+  ) => api<{ trail: AdminTrail }>(`/admin/trilhas/${id}/destinacao`, { method: 'PATCH', body: input }).then((data) => data.trail),
 }
 
 export type UserInput = {
@@ -118,4 +137,91 @@ export const adminApi = {
       (data) => data.class,
     ),
   deleteClass: (id: number) => api(`/admin/classes/${id}`, { method: 'DELETE' }),
+}
+
+export type IndicatorsQuery = {
+  inicio: string
+  fim: string
+  setorId?: number
+  classeId?: number
+  cursoId?: string
+  trilhaId?: string
+}
+
+export type AdminIndicators = {
+  filters: {
+    sectors: { id: number; name: string }[]
+    classes: { id: number; name: string }[]
+    courses: { id: string; title: string }[]
+    trails: { id: string; title: string }[]
+  }
+  cards: {
+    completionRate: number | null
+    assignedCount: number
+    completedCount: number
+    mandatoryOpen: number
+    overdueCount: number
+    notStartedCount: number
+    examAverage: number | null
+    examApprovalRate: number | null
+    courseRating: number | null
+    studyMinutes: number
+  }
+  status: {
+    completed: number
+    inProgress: number
+    notStarted: number
+  }
+  studySeries: { key: string; label: string; minutes: number }[]
+  completionSeries: { key: string; label: string; completed: number }[]
+  overdue: {
+    id: string
+    userName: string
+    sectorName: string | null
+    courseTitle: string
+    dueDate: string | null
+    progress: number
+  }[]
+  notStarted: {
+    id: string
+    userName: string
+    sectorName: string | null
+    courseTitle: string
+    mandatory: boolean
+    assignedAt: string
+  }[]
+  bySector: {
+    id: string
+    name: string
+    users: number
+    assigned: number
+    completed: number
+    inProgress: number
+    completionRate: number
+    overdue: number
+    notStarted: number
+  }[]
+  byCourse: {
+    id: string
+    title: string
+    category: string
+    assigned: number
+    started: number
+    completed: number
+    completionRate: number
+    averageRating: number | null
+    examApprovalRate: number | null
+  }[]
+}
+
+/** Indicadores gerenciais (administrador e gestor de conteúdo). */
+export const indicatorsAdminApi = {
+  get: (query: IndicatorsQuery) => {
+    const params = new URLSearchParams({ inicio: query.inicio, fim: query.fim })
+    if (query.setorId) params.set('setorId', String(query.setorId))
+    if (query.classeId) params.set('classeId', String(query.classeId))
+    if (query.cursoId) params.set('cursoId', query.cursoId)
+    if (query.trilhaId) params.set('trilhaId', query.trilhaId)
+    return api<{ indicators: AdminIndicators }>(`/admin/indicadores?${params}`).then((data) => data.indicators)
+  },
 }

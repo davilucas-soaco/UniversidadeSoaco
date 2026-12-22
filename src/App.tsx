@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { FIRST_ACCESS_PATH, RequireAuth, RequireRole } from '@/components/auth/RequireAuth'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AdminContentsPage } from '@/pages/AdminContentsPage'
+import { AdminIndicatorsPage } from '@/pages/AdminIndicatorsPage'
 import { CollaboratorsPage } from '@/pages/CollaboratorsPage'
 import { CourseCreatePage } from '@/pages/CourseCreatePage'
 import { DashboardPage } from '@/pages/DashboardPage'
@@ -56,7 +57,7 @@ export default function App() {
         <Route path="admin/trilhas/nova" element={only(MANAGERS, <TrailFormPage />)} />
         <Route path="admin/trilhas/:trailId/editar" element={only(MANAGERS, <TrailFormPage />)} />
         <Route path="admin/colaboradores" element={only(ADMINS, <CollaboratorsPage />)} />
-        <Route path="admin/indicadores" element={only(MANAGERS, <PlaceholderPage />)} />
+        <Route path="admin/indicadores" element={only(MANAGERS, <AdminIndicatorsPage />)} />
         <Route path="admin/configuracoes" element={only(ADMINS, <SettingsPage />)} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

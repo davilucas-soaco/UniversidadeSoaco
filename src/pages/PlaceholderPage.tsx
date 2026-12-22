@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Construction } from 'lucide-react'
+import { BackButton } from '@/components/ui/BackButton'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -11,7 +12,8 @@ export function PlaceholderPage() {
   const meta = pageMeta[location.pathname]
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto flex max-w-3xl flex-col gap-4">
+      <BackButton fallback="/" />
       <Card data-tour="placeholder">
         <EmptyState
           icon={<Construction size={26} />}

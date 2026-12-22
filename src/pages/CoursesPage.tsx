@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
-  Compass,
   LayoutGrid,
   List,
   Route,
@@ -25,7 +24,6 @@ import { useCourseOpener } from '@/components/certificates/useCourseOpener'
 import { CourseCard } from '@/components/content/CourseCard'
 import { TrailCard } from '@/components/content/TrailCard'
 import { useCatalog, useCourseSummary } from '@/context/CatalogContext'
-import { useFeedback } from '@/context/FeedbackContext'
 import { instructorById } from '@/data/instructors'
 import { useTrails } from '@/hooks/useTrails'
 import { dueLabel, formatMinutes, formatNumber } from '@/lib/format'
@@ -73,7 +71,6 @@ function SectionHeader({ icon, title, subtitle, count }: { icon: ReactNode; titl
 
 export function CoursesPage() {
   const navigate = useNavigate()
-  const { showComingSoon } = useFeedback()
   const { courses } = useCatalog()
   const summary = useCourseSummary()
   const courseCategories = useMemo(
@@ -169,10 +166,6 @@ export function CoursesPage() {
             <span className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
               Universidade Só Aço
             </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-            <span className="font-display text-[11px] font-medium tracking-wider text-muted uppercase">
-              Trimestre atual
-            </span>
           </div>
           <h1 className="font-display text-[32px] leading-10 font-bold tracking-tight text-ink">Meus cursos</h1>
           <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -187,14 +180,6 @@ export function CoursesPage() {
           >
             <Award size={18} className="text-accent" />
             Certificados
-          </button>
-          <button
-            type="button"
-            onClick={() => showComingSoon('Catálogo de cursos', 'O catálogo aberto para inscrição será liberado na próxima fase.')}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 font-display text-xs font-semibold text-accent-ink shadow-lg shadow-accent/25 transition-all hover:bg-accent-strong"
-          >
-            <Compass size={18} />
-            Catálogo
           </button>
         </div>
       </div>

@@ -38,7 +38,7 @@ export function TrailCard({ trail, onOpen }: { trail: LearnerTrail; onOpen: () =
           <h3 className="truncate font-display text-base font-semibold text-ink">{trail.title}</h3>
           <p className="truncate text-xs text-muted">
             {trail.courses.length} cursos · {hoursLabel(trail.durationHours)}
-            {trail.mandatory && trail.dueDate && !done ? ` · ${dueLabel(trail.dueDate)}` : ''}
+            {trail.deadlineLock ? ' · Acesso bloqueado' : trail.mandatory && trail.dueDate && !done ? ` · ${dueLabel(trail.dueDate)}` : ''}
           </p>
         </div>
       </div>

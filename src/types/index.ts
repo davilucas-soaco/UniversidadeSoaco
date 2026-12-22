@@ -223,6 +223,7 @@ export type AdminCourse = {
   }
   mandatory: boolean
   dueDate: string | null
+  dueBusinessDays: number | null
   /** Trilhas de que o curso faz parte. */
   trails: { id: string; title: string }[]
   createdAt: string
@@ -240,6 +241,7 @@ export type AdminTrail = {
   audience: AdminCourse['audience']
   mandatory: boolean
   dueDate: string | null
+  dueBusinessDays: number | null
   createdAt: string
   updatedAt: string
 }
@@ -252,7 +254,7 @@ export type AdminTrailInput = {
   courseIds: string[]
   audience: { userIds: string[]; sectorIds: number[]; classIds: number[] }
   mandatory: boolean
-  dueDate: string | null
+  dueBusinessDays: number | null
 }
 
 /** Curso de trilha sequencial que espera a conclusão de outro. */
@@ -266,6 +268,9 @@ export type LearnerTrail = {
   sequential: boolean
   mandatory: boolean
   dueDate?: string
+  dueBusinessDays?: number
+  /** Prazo de dias úteis estourado e trilha ainda não concluída. */
+  deadlineLock?: { businessDays: number }
   durationHours: number
   status: CourseStatus
   progress: number
@@ -306,7 +311,7 @@ export type AdminCourseInput = {
   stages: (AdminStageInput & { children: AdminStageInput[] })[]
   audience: { userIds: string[]; sectorIds: number[]; classIds: number[] }
   mandatory: boolean
-  dueDate: string | null
+  dueBusinessDays: number | null
   /** custom mantém a imagem enviada. video usa a miniatura do primeiro vídeo. */
   coverSource: 'custom' | 'video'
 }
@@ -390,8 +395,11 @@ export type Course = {
   lessonsCount: number
   moduleTitles: string[]
   mandatory?: boolean
-  /** Data limite (ISO yyyy-mm-dd) para cursos obrigatórios */
+  /** Data limite (ISO yyyy-mm-dd) calculada pelos dias úteis */
   dueDate?: string
+  dueBusinessDays?: number
+  /** Prazo de dias úteis estourado e curso ainda não concluído. */
+  deadlineLock?: { businessDays: number }
   isNew?: boolean
   objectives: string[]
   /** Pipeline de etapas (cursos cadastrados pela gestão). */

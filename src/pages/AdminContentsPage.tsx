@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ExternalLink, Layers, ListOrdered, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Eye, Layers, ListOrdered, Pencil, Plus, RefreshCw, Trash2, UsersRound } from 'lucide-react'
+import { AssignAudienceDialog } from '@/components/admin/AssignAudienceDialog'
+import { AudienceDestinationsCell, AudienceDestinationsModal } from '@/components/admin/AudienceDestinations'
 import { AdminTrailsPanel } from '@/components/admin/AdminTrailsPanel'
 import { ResolvableCourseCover } from '@/components/content/CourseCover'
 import { PillTabs } from '@/components/ui/PillTabs'
@@ -13,21 +15,19 @@ import { Spinner } from '@/components/ui/Spinner'
 import { useCatalog } from '@/context/CatalogContext'
 import { useFeedback } from '@/context/FeedbackContext'
 import { courseAdminApi } from '@/lib/adminApi'
+import { AUDIENCE_NOT_ASSIGNED, audienceDestinations, audienceFilterValues } from '@/lib/audience'
 import { documentKindLabel } from '@/lib/documents'
 import { formatDate, formatMinutes, formatNumber } from '@/lib/format'
+import { studentPreviewPath } from '@/lib/studentPreview'
 import { videoProviderLabel } from '@/lib/videoEmbed'
 import type { AdminCourse } from '@/types'
 
-const NOT_ASSIGNED = '(Não atribuído)'
+function courseDestinations(course: AdminCourse) {
+  return audienceDestinations(course.audience, course.trails)
+}
 
 function audienceValues(course: AdminCourse) {
-  const values = [
-    ...course.audience.classes.map((item) => `Classe · ${item.name}`),
-    ...course.audience.sectors.map((item) => `Setor · ${item.name}`),
-    ...course.audience.users.map((item) => `Colaborador · ${item.name}`),
-    ...course.trails.map((item) => `Trilha · ${item.title}`),
-  ]
-  return values.length > 0 ? values : [NOT_ASSIGNED]
+  return audienceFilterValues(courseDestinations(course))
 }
 
 function courseUnits(course: AdminCourse) {
@@ -53,6 +53,11 @@ function stagesLabel(count: number) {
   return `${count} etapa${count === 1 ? '' : 's'}`
 }
 
+/** Etapas do pipeline. Subetapas ficam dentro delas e não entram nessa conta. */
+function stageCount(course: AdminCourse) {
+  return course.stages.length
+}
+
 function hoursLabel(hours: number) {
   return Number.isInteger(hours) ? `${hours}h` : formatMinutes(Math.round(hours * 60))
 }
@@ -66,6 +71,8 @@ export function AdminContentsPage() {
   const [courses, setCourses] = useState<AdminCourse[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<AdminCourse | null>(null)
+  const [assigning, setAssigning] = useState<AdminCourse | null>(null)
+  const [viewingAudience, setViewingAudience] = useState<AdminCourse | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -121,15 +128,15 @@ export function AdminContentsPage() {
       {
         key: 'stages',
         header: 'Etapas',
-        filterValues: (course) => [stagesLabel(course.unitsCount)],
-        sortValue: (course) => course.unitsCount,
+        filterValues: (course) => [stagesLabel(stageCount(course))],
+        sortValue: (course) => stageCount(course),
         sortLabels: { asc: 'Menos etapas primeiro', desc: 'Mais etapas primeiro' },
         optionOrder: 'sort-asc',
         className: 'whitespace-nowrap',
         render: (course) => (
           <span className="inline-flex items-center gap-1.5 text-muted">
             <Layers size={15} className="text-accent" />
-            {stagesLabel(course.unitsCount)}
+            {stagesLabel(stageCount(course))}
           </span>
         ),
       },
@@ -158,41 +165,30 @@ export function AdminContentsPage() {
         key: 'audience',
         header: 'Destinado a',
         filterValues: audienceValues,
-        emptyValues: [NOT_ASSIGNED],
-        render: (course) => {
-          const values = audienceValues(course)
-          if (values[0] === NOT_ASSIGNED) {
-            return (
-              <span className="rounded-full border border-line bg-fill px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-muted">
-                Não atribuído
-              </span>
-            )
-          }
-          return (
-            <div className="flex max-w-[260px] flex-wrap gap-1">
-              {values.slice(0, 3).map((value) => (
-                <span key={value} className="rounded-full bg-fill px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink">
-                  {value}
-                </span>
-              ))}
-              {values.length > 3 ? (
-                <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent" title={values.slice(3).join('\n')}>
-                  +{values.length - 3}
-                </span>
-              ) : null}
-            </div>
-          )
-        },
+        emptyValues: [AUDIENCE_NOT_ASSIGNED],
+        className: 'w-px whitespace-nowrap',
+        render: (course) => (
+          <AudienceDestinationsCell
+            destinations={courseDestinations(course)}
+            itemTitle={course.title}
+            onView={() => setViewingAudience(course)}
+          />
+        ),
       },
       {
         key: 'mandatory',
         header: 'Obrigatório',
-        filterValues: (course) => [course.mandatory ? 'Sim' : 'Não'],
+        filterValues: (course) => [
+          course.mandatory ? (course.dueBusinessDays ? `Sim · ${course.dueBusinessDays} dias úteis` : 'Sim') : 'Não',
+        ],
         className: 'whitespace-nowrap text-muted',
         render: (course) =>
           course.mandatory ? (
             <span className="font-semibold text-ink">
-              Sim{course.dueDate ? <span className="font-normal text-muted"> · até {formatDate(course.dueDate)}</span> : null}
+              Sim
+              {course.dueBusinessDays ? (
+                <span className="font-normal text-muted"> · {course.dueBusinessDays} dias úteis</span>
+              ) : null}
             </span>
           ) : (
             'Não'
@@ -236,6 +232,15 @@ export function AdminContentsPage() {
           <div className="flex justify-end gap-1">
             <button
               type="button"
+              title="Destinar"
+              aria-label={`Destinar ${course.title}`}
+              onClick={() => setAssigning(course)}
+              className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
+            >
+              <UsersRound size={16} />
+            </button>
+            <button
+              type="button"
               title="Editar"
               aria-label={`Editar ${course.title}`}
               onClick={() => navigate(`/admin/conteudos/${course.id}/editar`)}
@@ -245,12 +250,12 @@ export function AdminContentsPage() {
             </button>
             <button
               type="button"
-              title="Abrir aula"
-              aria-label={`Abrir aula de ${course.title}`}
-              onClick={() => navigate(`/aula/${course.id}`)}
+              title="Testar visão aluno"
+              aria-label={`Testar visão aluno de ${course.title}`}
+              onClick={() => navigate(studentPreviewPath(`/aula/${course.id}`, true))}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
             >
-              <ExternalLink size={16} />
+              <Eye size={16} />
             </button>
             <button
               type="button"
@@ -265,7 +270,7 @@ export function AdminContentsPage() {
         ),
       },
     ],
-    [navigate],
+    [navigate, setAssigning, setViewingAudience],
   )
 
   return (
@@ -350,6 +355,41 @@ export function AdminContentsPage() {
           <strong className="text-ink">Esta ação não pode ser desfeita.</strong>
         </p>
       </ConfirmDialog>
+
+      <AudienceDestinationsModal
+        open={Boolean(viewingAudience)}
+        title={viewingAudience?.title ?? ''}
+        kind="course"
+        destinations={viewingAudience ? courseDestinations(viewingAudience) : []}
+        onClose={() => setViewingAudience(null)}
+      />
+
+      <AssignAudienceDialog
+        target={
+          assigning
+            ? {
+                kind: 'course',
+                id: assigning.id,
+                title: assigning.title,
+                audience: {
+                  userIds: assigning.audience.users.map((item) => item.id),
+                  sectorIds: assigning.audience.sectors.map((item) => item.id),
+                  classIds: assigning.audience.classes.map((item) => item.id),
+                },
+                mandatory: assigning.mandatory,
+                dueBusinessDays: assigning.dueBusinessDays,
+              }
+            : null
+        }
+        onClose={() => setAssigning(null)}
+        onSave={async (target, value) => {
+          await courseAdminApi.assign(target.id, value)
+          setAssigning(null)
+          showToast('Destinação do curso salva.')
+          reloadCatalog()
+          await load()
+        }}
+      />
     </div>
   )
 }

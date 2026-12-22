@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '../config/prisma.js'
 import { urlCapa } from '../utils/capaUrl.js'
 import { codigoCertificado } from '../utils/certificado.js'
+import { prazoDoColaborador } from '../utils/diasUteis.js'
 
 /** Curso de trilha sequencial que só libera depois de outro. */
 export type BloqueioTrilha = { trailId: string; trailTitle: string; courseId: string; courseTitle: string }
@@ -29,6 +30,8 @@ export type TrilhaDoUsuario = {
   sequential: boolean
   mandatory: boolean
   dueDate?: string
+  dueBusinessDays?: number
+  deadlineLock?: { businessDays: number }
   durationHours: number
   status: StatusCurso
   /** Média do progresso dos cursos (0–100). */
@@ -182,11 +185,12 @@ export async function emitirCertificadosDeTrilha(usuarioId: string, cursoId: str
   }
 }
 
-/** Trilhas destinadas ao colaborador, com o andamento de cada curso. */
-export async function listarTrilhasDoUsuario(usuarioId: string): Promise<TrilhaDoUsuario[]> {
-  const usuario = await carregarUsuario(usuarioId)
-  if (!usuario) return []
-  const trilhas = await trilhasRecebidas(usuarioId, usuario)
+async function montarTrilhasDoUsuario(
+  usuarioId: string,
+  usuario: Usuario,
+  trilhas: TrilhaRecebida[],
+  emitirCertificado: boolean,
+): Promise<TrilhaDoUsuario[]> {
   if (trilhas.length === 0) return []
 
   const cursoIds = [...new Set(trilhas.flatMap((trilha) => trilha.cursos.map((item) => item.cursoId)))]
@@ -196,6 +200,10 @@ export async function listarTrilhasDoUsuario(usuarioId: string): Promise<TrilhaD
     prisma.certificadoTrilha.findMany({ where: { usuarioId, trilhaId: { in: trilhas.map((trilha) => trilha.id) } } }),
     prisma.certificado.findMany({ where: { usuarioId, cursoId: { in: cursoIds } } }),
   ])
+  const atribuicoesPrazo = await prisma.atribuicao.findMany({
+    where: { trilhaId: { in: trilhas.map((trilha) => trilha.id) }, OR: alvosDoUsuario(usuarioId, usuario) },
+    select: { trilhaId: true, obrigatorio: true, prazoDiasUteis: true, criadoEm: true },
+  })
   const bloqueios = calcularBloqueios(trilhas, andamento, diretos)
   const certificadoPorTrilha = new Map(certificados.map((item) => [item.trilhaId, item]))
   const certificadoPorCurso = new Map(certificadosCurso.map((item) => [item.cursoId, item]))
@@ -205,7 +213,9 @@ export async function listarTrilhasDoUsuario(usuarioId: string): Promise<TrilhaD
     const concluida = trilhaConcluida(trilha, andamento)
     // A trilha pode ter passado a gerar certificado (ou sido criada) depois que o colaborador concluiu os cursos.
     let certificado = certificadoPorTrilha.get(trilha.id)
-    if (concluida && trilha.geraCertificado && !certificado) certificado = await garantirCertificado(usuarioId, trilha.id)
+    if (emitirCertificado && concluida && trilha.geraCertificado && !certificado) {
+      certificado = await garantirCertificado(usuarioId, trilha.id)
+    }
 
     const cursos: CursoDaTrilha[] = trilha.cursos.map(({ curso }) => {
       const estado = andamento.get(curso.id)
@@ -228,6 +238,10 @@ export async function listarTrilhasDoUsuario(usuarioId: string): Promise<TrilhaD
     })
     const completedCount = cursos.filter((curso) => curso.status === 'concluido').length
     const progress = cursos.length ? Math.round(cursos.reduce((total, curso) => total + curso.progress, 0) / cursos.length) : 0
+    const prazo = prazoDoColaborador(
+      atribuicoesPrazo.filter((item) => item.trilhaId === trilha.id),
+      concluida,
+    )
 
     resultado.push({
       id: trilha.id,
@@ -235,7 +249,9 @@ export async function listarTrilhasDoUsuario(usuarioId: string): Promise<TrilhaD
       description: trilha.descricao,
       sequential: trilha.sequenciaObrigatoria,
       mandatory: trilha.obrigatorio,
-      dueDate: trilha.prazo ?? undefined,
+      dueDate: prazo.dueDate ?? trilha.prazo ?? undefined,
+      dueBusinessDays: prazo.dueBusinessDays,
+      deadlineLock: prazo.deadlineLock,
       durationHours: cursos.reduce((total, curso) => total + curso.durationHours, 0),
       status: concluida ? 'concluido' : progress > 0 ? 'em_andamento' : 'pendente',
       progress: concluida ? 100 : progress,
@@ -250,4 +266,33 @@ export async function listarTrilhasDoUsuario(usuarioId: string): Promise<TrilhaD
     })
   }
   return resultado
+}
+
+/** Trilhas destinadas ao colaborador, com o andamento de cada curso. */
+export async function listarTrilhasDoUsuario(usuarioId: string): Promise<TrilhaDoUsuario[]> {
+  const usuario = await carregarUsuario(usuarioId)
+  if (!usuario) return []
+  return montarTrilhasDoUsuario(usuarioId, usuario, await trilhasRecebidas(usuarioId, usuario), true)
+}
+
+/** Uma trilha na visão do aluno: destinada a ele ou, para a gestão, qualquer trilha (pré-visualização). */
+export async function obterTrilhaParaUsuario(
+  trilhaId: string,
+  usuarioId: string,
+  podeVerTodos: boolean,
+): Promise<TrilhaDoUsuario | null> {
+  const usuario = await carregarUsuario(usuarioId)
+  if (!usuario) return null
+
+  const recebidas = await trilhasRecebidas(usuarioId, usuario, { id: trilhaId })
+  if (recebidas.length > 0) {
+    const [trilha] = await montarTrilhasDoUsuario(usuarioId, usuario, recebidas, true)
+    return trilha ?? null
+  }
+  if (!podeVerTodos) return null
+
+  const trilha = await prisma.trilha.findUnique({ where: { id: trilhaId }, include: trilhaDoUsuarioInclude })
+  if (!trilha) return null
+  const [preview] = await montarTrilhasDoUsuario(usuarioId, usuario, [trilha], false)
+  return preview ?? null
 }

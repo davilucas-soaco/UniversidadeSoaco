@@ -45,34 +45,31 @@ export function TrailPipelinePanel({
   const position = courses.findIndex((course) => course.id === current.id) + 1
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
-      <div className="flex flex-col gap-2 border-b border-line bg-elevated p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <Milestone size={20} className="shrink-0 text-accent" />
+    <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-elevated shadow-card">
+      <div className="flex flex-col gap-3 border-b border-line p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2">
+            <Milestone size={16} className="mt-0.5 shrink-0 text-muted" />
             <div className="min-w-0">
-              <p className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">Trilha</p>
-              <p className="truncate font-display text-sm font-bold text-ink">{trail.title}</p>
+              <p className="text-xs text-muted">Trilha</p>
+              <p className="truncate text-sm font-medium text-ink">{trail.title}</p>
             </div>
           </div>
           {position > 0 ? (
-            <span className="shrink-0 rounded-full border border-accent/30 bg-fill px-2.5 py-0.5 font-display text-[11px] font-semibold text-accent">
-              Curso {position} de {courses.length}
+            <span className="shrink-0 text-xs text-muted">
+              {position} de {courses.length}
             </span>
           ) : null}
         </div>
-        <div className="mt-1 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between font-display text-xs">
-            <span className="font-medium text-muted">
-              {completed}/{courses.length} cursos concluídos
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span>
+              {completed} de {courses.length} concluídos
             </span>
-            <span className="font-bold text-accent">{percent}%</span>
+            <span>{percent}%</span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full border border-line/60 bg-fill">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-accent to-accent-strong transition-all duration-500"
-              style={{ width: `${percent}%` }}
-            />
+          <div className="h-1 w-full overflow-hidden rounded-full bg-fill">
+            <div className="h-full rounded-full bg-ink/80 transition-all duration-500" style={{ width: `${percent}%` }} />
           </div>
         </div>
       </div>
@@ -87,10 +84,7 @@ export function TrailPipelinePanel({
           return (
             <li key={course.id} className="relative">
               {!last ? (
-                <span
-                  aria-hidden
-                  className={cn('absolute top-10 bottom-0 left-[22px] w-0.5 rounded-full', done ? 'bg-emerald-400' : 'bg-line')}
-                />
+                <span aria-hidden className="absolute top-10 bottom-0 left-[22px] w-px bg-line" />
               ) : null}
 
               <button
@@ -99,33 +93,22 @@ export function TrailPipelinePanel({
                 aria-current={isCurrent ? 'step' : undefined}
                 className={cn(
                   'relative flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors',
-                  isCurrent ? 'bg-accent/10' : locked ? 'cursor-not-allowed opacity-60' : 'hover:bg-fill',
+                  isCurrent ? 'bg-fill' : locked ? 'cursor-not-allowed opacity-60' : 'hover:bg-fill/70',
                 )}
               >
                 <span
                   className={cn(
-                    'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 font-display text-[11px] font-bold',
-                    done
-                      ? 'border-emerald-400 bg-emerald-400 text-emerald-950'
-                      : isCurrent
-                        ? 'border-accent bg-accent text-accent-ink'
-                        : locked
-                          ? 'border-line bg-surface text-muted'
-                          : 'border-accent/60 bg-surface text-accent',
+                    'relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px]',
+                    done || isCurrent ? 'border-ink bg-ink text-canvas' : 'border-line bg-elevated text-muted',
                   )}
                 >
-                  {done ? <Check size={14} strokeWidth={3} /> : locked ? <Lock size={12} /> : index + 1}
+                  {done ? <Check size={13} strokeWidth={2} /> : locked ? <Lock size={11} /> : index + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={cn('block truncate text-sm', isCurrent ? 'font-bold text-ink' : 'font-medium text-ink/90')}>
+                  <span className={cn('block truncate text-sm text-ink', isCurrent ? 'font-medium' : 'font-normal')}>
                     {course.title}
                   </span>
-                  <span
-                    className={cn(
-                      'block text-[11px]',
-                      isCurrent ? 'font-semibold text-accent' : done ? 'text-emerald-400' : 'text-muted',
-                    )}
-                  >
+                  <span className="block text-xs text-muted">
                     {isCurrent ? `Você está aqui · ${current.summary}` : statusText(course.status, course.progress, locked)}
                   </span>
                 </span>
@@ -139,7 +122,7 @@ export function TrailPipelinePanel({
                     <button
                       type="button"
                       onClick={() => onCertificate(certificate)}
-                      className="soaco-press inline-flex w-fit items-center gap-1.5 rounded-lg border border-accent-2/40 bg-accent-2/10 px-3 py-1.5 font-display text-xs font-semibold text-accent-2 transition hover:bg-accent-2/20"
+                      className="soaco-press inline-flex w-fit items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-ink transition hover:bg-fill"
                     >
                       <Printer size={14} /> Imprimir certificado
                     </button>
@@ -154,7 +137,7 @@ export function TrailPipelinePanel({
       <button
         type="button"
         onClick={onOpenTrail}
-        className="border-t border-line px-4 py-2.5 text-center font-display text-xs font-semibold text-accent transition-colors hover:bg-fill"
+        className="border-t border-line px-4 py-2.5 text-center text-xs text-muted transition-colors hover:bg-fill hover:text-ink"
       >
         Ver a trilha completa
       </button>

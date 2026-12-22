@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Award, BadgeCheck, CalendarClock, Clock3, Eye, FileText, FolderOpen, ImagePlus, ListOrdered, RefreshCw, Trash2, Type } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { Award, BadgeCheck, Clock3, Eye, FileText, FolderOpen, ImagePlus, ListOrdered, Pencil, RefreshCw, Trash2, Type } from 'lucide-react'
+import { BusinessDaysField } from '@/components/admin/BusinessDaysField'
 import { AudiencePicker } from '@/components/admin/AudiencePicker'
 import { ExamEditorModal } from '@/components/admin/ExamEditorModal'
 import { CertificateModal } from '@/components/certificates/CertificateModal'
 import { audienceReach, type AudienceSelection } from '@/lib/audience'
-import type { CertificateData } from '@/lib/certificate'
+import { hoursLabel, type CertificateData } from '@/lib/certificate'
+import { hoursFromSeconds, measureCourse } from '@/lib/courseDuration'
 import { StageEditor } from '@/components/admin/StageEditor'
 import { ResolvableCourseCover } from '@/components/content/CourseCover'
 import { StagePipeline } from '@/components/admin/StagePipeline'
-import { profileFieldClass } from '@/components/profile/fields'
+import { lockedFieldClass, profileFieldClass } from '@/components/profile/fields'
+import { BackButton } from '@/components/ui/BackButton'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -48,7 +51,7 @@ type FormState = {
   certificate: boolean
   audience: AudienceSelection
   mandatory: boolean
-  dueDate: string
+  dueBusinessDays: string
 }
 
 const emptyForm: FormState = {
@@ -61,7 +64,7 @@ const emptyForm: FormState = {
   certificate: true,
   audience: { userIds: [], sectorIds: [], classIds: [] },
   mandatory: false,
-  dueDate: '',
+  dueBusinessDays: '',
 }
 
 function formFromCourse(course: AdminCourse): FormState {
@@ -79,7 +82,7 @@ function formFromCourse(course: AdminCourse): FormState {
       classIds: course.audience.classes.map((item) => item.id),
     },
     mandatory: course.mandatory,
-    dueDate: course.dueDate ?? '',
+    dueBusinessDays: course.dueBusinessDays ? String(course.dueBusinessDays) : '',
   }
 }
 
@@ -105,7 +108,13 @@ export function CourseCreatePage() {
   const [coverCustom, setCoverCustom] = useState(false)
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [coverPreview, setCoverPreview] = useState<string | null>(null)
+  const [unlocked, setUnlocked] = useState(false)
+  const [measuringDuration, setMeasuringDuration] = useState(false)
+  const [durationReady, setDurationReady] = useState(false)
+  const [durationNote, setDurationNote] = useState('A soma entra quando houver vídeo ou documento.')
   const coverInputRef = useRef<HTMLInputElement>(null)
+  const snapshotRef = useRef<{ form: FormState; stages: DraftStage[]; coverCustom: boolean; coverPreview: string | null } | null>(null)
+  const readOnly = editing && !unlocked
 
   useEffect(() => {
     let active = true
@@ -118,13 +127,39 @@ export function CourseCreatePage() {
           setForm((current) => (current.category ? current : { ...current, category: first }))
         }
         if (course) {
-          setForm(formFromCourse(course))
+          const nextForm = formFromCourse(course)
+          const loaded = course.stages.length > 0 ? course.stages.map((stage) => stageFromAdmin(stage)) : [createStage('Introdução')]
+          setForm(nextForm)
           setCoverCustom(course.coverCustom)
           setCoverFile(null)
           setCoverPreview(course.coverCustom ? course.coverImage : null)
-          const loaded = course.stages.length > 0 ? course.stages.map((stage) => stageFromAdmin(stage)) : [createStage('Introdução')]
           setStages(loaded)
           setSelectedKey(loaded[0].key)
+          setUnlocked(false)
+          snapshotRef.current = {
+            form: {
+              ...nextForm,
+              audience: {
+                userIds: [...nextForm.audience.userIds],
+                sectorIds: [...nextForm.audience.sectorIds],
+                classIds: [...nextForm.audience.classIds],
+              },
+            },
+            stages: loaded.map((stage) => ({
+              ...stage,
+              documents: stage.documents.map((doc) => ({ ...doc })),
+              removedDocumentIds: [...stage.removedDocumentIds],
+              files: [...stage.files],
+              children: stage.children.map((child) => ({
+                ...child,
+                documents: child.documents.map((doc) => ({ ...doc })),
+                removedDocumentIds: [...child.removedDocumentIds],
+                files: [...child.files],
+              })),
+            })),
+            coverCustom: course.coverCustom,
+            coverPreview: course.coverCustom ? course.coverImage : null,
+          }
         }
       })
       .catch((caught: unknown) => {
@@ -145,6 +180,55 @@ export function CourseCreatePage() {
   useEffect(() => {
     loadExams()
   }, [loadExams])
+
+  const durationKey = useMemo(
+    () =>
+      stageUnits(stages)
+        .map((unit) => {
+          if (unit.kind === 'video') return `v:${unit.videoUrl.trim()}`
+          if (unit.kind !== 'document') return ''
+          const saved = unit.documents.map((document) => document.id).join(',')
+          const pending = unit.files.map((item) => `${item.file.name}:${item.file.size}:${item.file.lastModified}`).join(',')
+          return `d:${saved}|${pending}`
+        })
+        .join('\n'),
+    [stages],
+  )
+
+  useEffect(() => {
+    let active = true
+    setMeasuringDuration(true)
+    measureCourse(stages)
+      .then((result) => {
+        if (!active) return
+        const parts = [
+          result.videoSeconds > 0 ? `Vídeos: ${hoursLabel(hoursFromSeconds(result.videoSeconds))}` : '',
+          result.readingSeconds > 0 ? `Leitura: ${hoursLabel(hoursFromSeconds(result.readingSeconds))}` : '',
+        ].filter(Boolean)
+        const missing = result.missing.length > 0 ? `Sem medida: ${result.missing.slice(0, 3).join(', ')}.` : ''
+        const leitura = result.readingSeconds > 0 ? 'A leitura usa 200 palavras por minuto.' : ''
+        setDurationNote(
+          result.seconds === 0 && result.missing.length === 0
+            ? 'A soma entra quando houver vídeo ou documento.'
+            : [parts.length > 0 ? `${parts.join(' · ')}.` : '', leitura, missing].filter(Boolean).join(' '),
+        )
+        if (!result.failed) {
+          setForm((current) => ({ ...current, durationHours: String(hoursFromSeconds(result.seconds)) }))
+        }
+        setDurationReady(true)
+      })
+      .catch(() => {
+        if (active) setDurationNote('Não foi possível calcular agora. A soma é refeita ao salvar.')
+      })
+      .finally(() => {
+        if (active) setMeasuringDuration(false)
+      })
+    return () => {
+      active = false
+    }
+    // durationKey muda só quando vídeos ou documentos mudam.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [durationKey])
 
   const examTitles = useMemo(() => Object.fromEntries((exams ?? []).map((exam) => [exam.id, exam.title])), [exams])
 
@@ -197,7 +281,7 @@ export function CourseCreatePage() {
 
   const warnBecomesGroup = (host: DraftStage) => {
     if (isGroup(host) || !stageHasContent(host)) return
-    showToast(`“${host.title.trim() || 'Etapa'}” virou um grupo: o conteúdo passa a ficar nas subetapas.`)
+    showToast(`“${host.title.trim() || 'Etapa'}” continua na lista, como a primeira subetapa.`)
   }
 
   const handleMove = (dragKey: string, target: StageDropTarget) => {
@@ -259,6 +343,7 @@ export function CourseCreatePage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (readOnly) return
     const durationHours = Number(form.durationHours.replace(',', '.'))
     const points = Number(form.points)
     if (form.title.trim().length < 2) return showToast('Informe o nome do curso.')
@@ -268,9 +353,12 @@ export function CourseCreatePage() {
       setSelectedKey(problem.stage.key)
       return showToast(`Etapa ${stageNumber(stages, problem.stage.key)}: ${problem.issue}`)
     }
-    if (!Number.isFinite(durationHours) || durationHours < 0.25) return showToast('Informe a carga horária (mínimo 0,25 h).')
+    if (!Number.isFinite(durationHours) || durationHours < 0) return showToast('Aguarde o cálculo da carga horária.')
     if (!Number.isInteger(points) || points < 0) return showToast('Informe os pontos como um número inteiro.')
-    if (form.mandatory && !form.dueDate) return showToast('Defina o prazo do curso obrigatório.')
+    const dueBusinessDays = Number(form.dueBusinessDays)
+    if (form.mandatory && (!Number.isInteger(dueBusinessDays) || dueBusinessDays < 1)) {
+      return showToast('Defina o prazo do curso obrigatório em dias úteis.')
+    }
 
     const input = {
       title: form.title.trim(),
@@ -283,7 +371,7 @@ export function CourseCreatePage() {
       stages: stagesToInput(stages),
       audience: form.audience,
       mandatory: form.mandatory,
-      dueDate: form.mandatory ? form.dueDate : null,
+      dueBusinessDays: form.mandatory ? Number(form.dueBusinessDays) : null,
       coverSource: coverCustom ? 'custom' : 'video',
     }
 
@@ -339,23 +427,37 @@ export function CourseCreatePage() {
   const selectedList = selected ? (selected.parent ? selected.parent.children : stages) : []
   const nextTopStage = selected && !selected.parent ? stages[selected.topIndex + 1] : undefined
 
+  const stopEditing = () => {
+    const snapshot = snapshotRef.current
+    if (!snapshot) {
+      setUnlocked(false)
+      return
+    }
+    setForm(snapshot.form)
+    setStages(snapshot.stages)
+    setCoverCustom(snapshot.coverCustom)
+    setCoverPreview(snapshot.coverPreview)
+    setCoverFile(null)
+    setSelectedKey(snapshot.stages[0]?.key ?? null)
+    setUnlocked(false)
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col pb-12">
-      <Link
-        to="/admin/conteudos"
-        className="mb-6 inline-flex w-fit items-center gap-1.5 text-sm text-muted transition hover:text-ink"
-      >
-        <ArrowLeft size={16} /> Gestão de conteúdos
-      </Link>
+      <BackButton fallback="/admin/conteudos" className="mb-6" />
 
       <div className="mb-8">
         <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
-          {editing ? 'Edição' : 'Cadastro'}
+          {readOnly ? 'Consulta' : editing ? 'Edição' : 'Cadastro'}
         </p>
         <h1 className="mt-1 font-display text-[32px] leading-10 font-bold tracking-tight text-ink">
-          {editing ? 'Editar curso' : 'Novo curso'}
+          {readOnly ? form.title || 'Curso' : editing ? 'Editar curso' : 'Novo curso'}
         </h1>
-        <p className="mt-1 text-sm text-muted">Preencha as informações, escolha para quem o curso vai e monte as etapas.</p>
+        <p className="mt-1 text-sm text-muted">
+          {readOnly
+            ? 'As informações estão só para visualização.'
+            : 'Preencha as informações, escolha para quem o curso vai e monte as etapas.'}
+        </p>
       </div>
 
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-6" noValidate>
@@ -365,17 +467,18 @@ export function CourseCreatePage() {
             <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">1 · Informações</p>
           </div>
           <div className="grid gap-5 p-6 md:grid-cols-2">
-            <Field label="Nome do curso" icon={<Type size={15} />} className="md:col-span-2">
+            <Field label="Nome do curso" icon={<Type size={15} />} locked={readOnly} className="md:col-span-2">
               <input
                 value={form.title}
+                disabled={readOnly}
                 onChange={(event) => update('title', event.target.value)}
-                className={profileFieldClass}
+                className={cn(profileFieldClass, readOnly && lockedFieldClass)}
                 placeholder="Ex.: Integração de novos colaboradores"
                 autoFocus={!editing}
               />
             </Field>
-            <Field label="Categoria" icon={<FolderOpen size={15} />}>
-              <select value={form.category} onChange={(event) => update('category', event.target.value)} className={profileFieldClass}>
+            <Field label="Categoria" icon={<FolderOpen size={15} />} locked={readOnly}>
+              <select value={form.category} disabled={readOnly} onChange={(event) => update('category', event.target.value)} className={cn(profileFieldClass, readOnly && lockedFieldClass)}>
                 {options.categories.length === 0 ? <option value="">Cadastre em Configurações</option> : null}
                 {[...new Set([...options.categories, form.category].filter(Boolean))].map((category) => (
                   <option key={category} value={category}>
@@ -385,35 +488,33 @@ export function CourseCreatePage() {
               </select>
             </Field>
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Carga horária (h)" icon={<Clock3 size={15} />}>
-                <input
-                  type="number"
-                  min={0.25}
-                  step={0.25}
-                  value={form.durationHours}
-                  onChange={(event) => update('durationHours', event.target.value)}
-                  className={profileFieldClass}
-                />
+              <Field label="Carga horária" icon={<Clock3 size={15} />} locked={readOnly}>
+                <div className={cn(profileFieldClass, 'flex items-center bg-fill text-ink', readOnly && lockedFieldClass)}>
+                  {measuringDuration && !durationReady ? 'Calculando…' : hoursLabel(Number(form.durationHours) || 0)}
+                </div>
+                <span className="text-[11px] leading-4 text-muted">{durationNote}</span>
               </Field>
-              <Field label="Pontos" icon={<Award size={15} />}>
+              <Field label="Pontos" icon={<Award size={15} />} locked={readOnly}>
                 <input
                   type="number"
                   min={0}
                   step={1}
                   value={form.points}
+                  disabled={readOnly}
                   onChange={(event) => update('points', event.target.value)}
-                  className={profileFieldClass}
+                  className={cn(profileFieldClass, readOnly && lockedFieldClass)}
                 />
               </Field>
             </div>
-            <Field label="Descrição" icon={<FileText size={15} />} className="md:col-span-2">
+            <Field label="Descrição" icon={<FileText size={15} />} locked={readOnly} className="md:col-span-2">
               <textarea
                 value={form.description}
+                disabled={readOnly}
                 onChange={(event) => update('description', event.target.value)}
                 rows={3}
                 maxLength={2000}
                 placeholder="Resumo exibido na aba Visão geral da aula"
-                className={cn(profileFieldClass, 'h-auto resize-y py-2.5')}
+                className={cn(profileFieldClass, 'h-auto resize-y py-2.5', readOnly && lockedFieldClass)}
               />
             </Field>
             <div className="flex flex-col gap-3 md:col-span-2 sm:flex-row sm:items-center">
@@ -434,16 +535,18 @@ export function CourseCreatePage() {
                     ? 'Esta imagem aparece na lista de cursos. Você pode voltar a usar a imagem do vídeo.'
                     : 'Sem capa cadastrada, a lista usa uma imagem do primeiro vídeo do curso.'}
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="secondary" size="sm" onClick={() => coverInputRef.current?.click()}>
-                    {coverCustom ? 'Trocar capa' : 'Cadastrar capa'}
-                  </Button>
-                  {coverCustom ? (
-                    <Button type="button" variant="ghost" size="sm" onClick={usarImagemDoVideo}>
-                      Usar imagem do vídeo
+                {readOnly ? null : (
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="secondary" size="sm" onClick={() => coverInputRef.current?.click()}>
+                      {coverCustom ? 'Trocar capa' : 'Cadastrar capa'}
                     </Button>
-                  ) : null}
-                </div>
+                    {coverCustom ? (
+                      <Button type="button" variant="ghost" size="sm" onClick={usarImagemDoVideo}>
+                        Usar imagem do vídeo
+                      </Button>
+                    ) : null}
+                  </div>
+                )}
                 <input
                   ref={coverInputRef}
                   type="file"
@@ -461,7 +564,7 @@ export function CourseCreatePage() {
               className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between md:col-span-2"
             >
               <div className="flex items-center gap-3">
-                <Switch checked={form.certificate} onChange={(value) => update('certificate', value)} label="Gera certificado" />
+                <Switch checked={form.certificate} disabled={readOnly} onChange={(value) => update('certificate', value)} label="Gera certificado" />
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-sm font-medium text-ink">
                     <BadgeCheck size={15} className="text-muted" /> Gera certificado?
@@ -502,30 +605,32 @@ export function CourseCreatePage() {
             </span>
           </div>
           <div className="flex flex-col gap-6 p-6">
-            <AudiencePicker options={options} value={form.audience} onChange={(value) => update('audience', value)} />
+            <fieldset
+              disabled={readOnly}
+              className={cn(
+                'min-w-0 border-0 p-0',
+                readOnly &&
+                  'cursor-not-allowed [&_button]:pointer-events-none [&_input]:pointer-events-none [&_button]:cursor-not-allowed [&_button]:border-line [&_button]:bg-fill [&_button]:text-muted [&_input]:bg-fill [&_input]:text-muted',
+              )}
+            >
+              <AudiencePicker options={options} value={form.audience} onChange={(value) => update('audience', value)} />
+            </fieldset>
 
             <div
               data-tour="course-mandatory"
               className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-center gap-3">
-                <Switch checked={form.mandatory} onChange={(value) => update('mandatory', value)} label="Curso obrigatório" />
+                <Switch checked={form.mandatory} disabled={readOnly} onChange={(value) => update('mandatory', value)} label="Curso obrigatório" />
                 <div>
                   <p className="text-sm font-medium text-ink">Curso obrigatório</p>
-                  <p className="text-xs text-muted">Aparece em Prazos e conta nos obrigatórios em aberto.</p>
+                  <p className="text-xs text-muted">
+                    O colaborador tem esses dias úteis para concluir. Fins de semana não contam. Depois do prazo, o acesso é bloqueado.
+                  </p>
                 </div>
               </div>
               {form.mandatory ? (
-                <label className="flex items-center gap-2">
-                  <CalendarClock size={15} className="text-muted" />
-                  <span className="text-xs font-semibold text-ink">Prazo</span>
-                  <input
-                    type="date"
-                    value={form.dueDate}
-                    onChange={(event) => update('dueDate', event.target.value)}
-                    className={cn(profileFieldClass, 'w-44')}
-                  />
-                </label>
+                <BusinessDaysField readOnly={readOnly} value={form.dueBusinessDays} onChange={(value) => update('dueBusinessDays', value)} />
               ) : null}
             </div>
           </div>
@@ -544,6 +649,7 @@ export function CourseCreatePage() {
             <div data-tour="course-sequence" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
               <Switch
                 checked={form.sequential}
+                disabled={readOnly}
                 onChange={(value) => update('sequential', value)}
                 label="Sequência obrigatória"
               />
@@ -567,6 +673,7 @@ export function CourseCreatePage() {
               onMove={handleMove}
               onAdd={addStage}
               examTitles={examTitles}
+              readOnly={readOnly}
             />
           </div>
 
@@ -590,6 +697,7 @@ export function CourseCreatePage() {
                 exams={exams}
                 onCreateExam={() => setExamEditor({ examId: null, stageKey: selected.stage.key })}
                 onEditExam={(examId) => setExamEditor({ examId, stageKey: selected.stage.key })}
+                readOnly={readOnly}
               />
             </div>
           ) : null}
@@ -599,12 +707,20 @@ export function CourseCreatePage() {
           data-tour="course-footer"
           className="flex flex-col-reverse gap-3 rounded-2xl border border-line bg-surface px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
         >
-          <Button variant="ghost" type="button" onClick={() => navigate('/admin/conteudos')}>
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={saving} icon={saving ? <Spinner className="h-4 w-4" /> : undefined}>
-            {saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Cadastrar curso'}
-          </Button>
+          {readOnly ? (
+            <Button type="button" icon={<Pencil size={16} />} onClick={() => setUnlocked(true)}>
+              Editar
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" type="button" onClick={editing ? stopEditing : () => navigate('/admin/conteudos')}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={saving} icon={saving ? <Spinner className="h-4 w-4" /> : undefined}>
+                {saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Cadastrar curso'}
+              </Button>
+            </>
+          )}
         </div>
       </form>
 
@@ -649,15 +765,17 @@ function Field({
   label,
   icon,
   className,
+  locked,
   children,
 }: {
   label: string
   icon: ReactNode
   className?: string
+  locked?: boolean
   children: ReactNode
 }) {
   return (
-    <label className={cn('flex flex-col gap-2', className)}>
+    <label className={cn('flex flex-col gap-2', locked && 'cursor-not-allowed', className)}>
       <span className="inline-flex items-center gap-1.5 font-display text-xs font-semibold tracking-wide text-ink">
         <span className="text-muted">{icon}</span>
         {label}

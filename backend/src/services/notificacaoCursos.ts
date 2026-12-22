@@ -99,7 +99,11 @@ export async function dadosEmailCurso(cursoId: string, usuarioId: string) {
       (item.classeId !== null && classes.has(item.classeId)),
   )
   const obrigatorias = doUsuario.filter((item) => item.obrigatorio)
-  const prazo = obrigatorias.map((item) => item.prazo).filter((valor): valor is string => Boolean(valor)).sort()[0] ?? null
+  const comPrazo = obrigatorias
+    .filter((item) => item.prazo)
+    .sort((a, b) => (a.prazo ?? '').localeCompare(b.prazo ?? ''))
+  const prazo = comPrazo[0]?.prazo ?? null
+  const diasUteis = comPrazo[0]?.prazoDiasUteis ?? null
   const arvore = montarArvore(curso.etapas)
 
   return {
@@ -120,6 +124,7 @@ export async function dadosEmailCurso(cursoId: string, usuarioId: string) {
       },
       obrigatorio: obrigatorias.length > 0,
       prazo,
+      diasUteis,
     },
   }
 }
@@ -190,6 +195,7 @@ async function enviarAvisoTrilha(trilhaId: string, usuarioId: string) {
     },
     obrigatorio: trilha.obrigatorio,
     prazo: trilha.prazo,
+    diasUteis: trilha.prazoDiasUteis,
   })
   const enviado = await enviarEmailSistema({ to: usuario.email, subject: assunto, html })
   if (enviado) {

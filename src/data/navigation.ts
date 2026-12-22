@@ -11,7 +11,7 @@ export const collaboratorNav: NavItem[] = [
 export const adminNav: NavItem[] = [
   { to: '/admin/conteudos', label: 'Gestão de conteúdos', icon: 'admin-courses', roles: MANAGERS },
   { to: '/admin/colaboradores', label: 'Colaboradores', icon: 'admin-users', roles: ADMINS },
-  { to: '/admin/indicadores', label: 'Indicadores', icon: 'admin-metrics', reserved: true, roles: MANAGERS },
+  { to: '/admin/indicadores', label: 'Indicadores', icon: 'admin-metrics', roles: MANAGERS },
   { to: '/admin/configuracoes', label: 'Configurações', icon: 'settings', roles: ADMINS },
 ]
 

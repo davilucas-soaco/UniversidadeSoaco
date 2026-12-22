@@ -3,6 +3,7 @@ import { prisma } from '../config/prisma.js'
 import { urlCapa } from '../utils/capaUrl.js'
 import { etapaInclude, montarArvore, type EtapaComDocumentos } from './etapasCurso.js'
 import { provaParaAluno } from './provas.js'
+import { prazoDoColaborador } from '../utils/diasUteis.js'
 import { bloqueioDoCurso, bloqueiosDoUsuario, type BloqueioTrilha } from './trilhas.js'
 
 type DocumentoDto = { id: string; name: string; mime: string; size: number; url: string }
@@ -46,6 +47,9 @@ export type CursoDoUsuario = {
   moduleTitles: string[]
   mandatory: boolean
   dueDate?: string
+  dueBusinessDays?: number
+  /** Prazo de dias úteis estourado e curso ainda não concluído. */
+  deadlineLock?: { businessDays: number }
   isNew: boolean
   objectives: string[]
   /** Curso cadastrado pela gestão (vídeo único ou documentos), sem módulos. */
@@ -159,7 +163,14 @@ function montarEtapas(cursoId: string, etapas: EtapaComDocumentos[], progresso: 
 }
 
 type CursoCompleto = Prisma.CursoGetPayload<{ include: typeof cursoInclude }>
-type AtribuicaoResumo = { alvo: string; obrigatorio: boolean; prazo: string | null; criadoEm: Date; trilhaId: string | null }
+type AtribuicaoResumo = {
+  alvo: string
+  obrigatorio: boolean
+  prazo: string | null
+  prazoDiasUteis: number | null
+  criadoEm: Date
+  trilhaId: string | null
+}
 type MatriculaResumo = Prisma.MatriculaGetPayload<object>
 
 function lerObjetivos(valor: string): string[] {
@@ -183,16 +194,12 @@ function montarCurso(
   progresso: ProgressoDoUsuario = progressoVazio(),
   bloqueio?: BloqueioTrilha | null,
 ): CursoDoUsuario {
+  const status = (matricula?.status ?? 'pendente') as StatusCurso
   const obrigatorias = doCurso.filter((item) => item.obrigatorio)
-  const prazos = (obrigatorias.length > 0 ? obrigatorias : doCurso)
-    .map((item) => item.prazo)
-    .filter((prazo): prazo is string => Boolean(prazo))
-    .sort()
+  const prazo = prazoDoColaborador(doCurso, status === 'concluido', agora)
   const atribuidoEm = doCurso.length
     ? new Date(Math.max(...doCurso.map((item) => item.criadoEm.getTime())))
     : curso.criadoEm
-
-  const status = (matricula?.status ?? 'pendente') as StatusCurso
   const progress = status === 'concluido' ? 100 : (matricula?.progresso ?? 0)
   const etapas = montarEtapas(curso.id, curso.etapas, progresso)
   const unidades = etapas.reduce((total, etapa) => total + Math.max(1, etapa.children.length), 0)
@@ -211,7 +218,9 @@ function montarCurso(
     lessonsCount: etapas.length > 0 ? unidades : curso.modulos.reduce((total, modulo) => total + modulo._count.aulas, 0),
     moduleTitles: etapas.length > 0 ? etapas.map((etapa) => etapa.title) : curso.modulos.map((modulo) => modulo.titulo),
     mandatory: obrigatorias.length > 0,
-    dueDate: prazos[0],
+    dueDate: prazo.dueDate,
+    dueBusinessDays: prazo.dueBusinessDays,
+    deadlineLock: prazo.deadlineLock,
     isNew: status === 'pendente' && agora.getTime() - atribuidoEm.getTime() < DIAS_CURSO_NOVO * DIA_MS,
     objectives: lerObjetivos(curso.objetivos),
     authored: Boolean(curso.tipoConteudo),
@@ -247,7 +256,7 @@ async function atribuicoesDoUsuario(usuarioId: string, cursoId?: string) {
 
   return prisma.atribuicao.findMany({
     where: { OR: alvos, curso: { publicado: true }, ...(cursoId ? { cursoId } : {}) },
-    select: { cursoId: true, alvo: true, obrigatorio: true, prazo: true, criadoEm: true, trilhaId: true },
+    select: { cursoId: true, alvo: true, obrigatorio: true, prazo: true, prazoDiasUteis: true, criadoEm: true, trilhaId: true },
   })
 }
 
@@ -303,4 +312,13 @@ export async function obterCursoParaUsuario(
 
 export async function cursoDestinadoAoUsuario(cursoId: string, usuarioId: string) {
   return (await atribuicoesDoUsuario(usuarioId, cursoId)).length > 0
+}
+
+/** Bloqueio quando o prazo em dias úteis passou e o curso ainda não foi concluído. */
+export async function bloqueioDePrazo(usuarioId: string, cursoId: string) {
+  const [atribuicoes, matricula] = await Promise.all([
+    atribuicoesDoUsuario(usuarioId, cursoId),
+    prisma.matricula.findUnique({ where: { usuarioId_cursoId: { usuarioId, cursoId } }, select: { status: true } }),
+  ])
+  return prazoDoColaborador(atribuicoes, matricula?.status === 'concluido').deadlineLock
 }

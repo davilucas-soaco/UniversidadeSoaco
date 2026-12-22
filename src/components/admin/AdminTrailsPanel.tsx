@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BadgeCheck, ListOrdered, Pencil, Plus, RefreshCw, Route, Trash2 } from 'lucide-react'
+import { BadgeCheck, Eye, ListOrdered, Pencil, Plus, RefreshCw, Route, Trash2, UsersRound } from 'lucide-react'
+import { AssignAudienceDialog } from '@/components/admin/AssignAudienceDialog'
+import { AudienceDestinationsCell, AudienceDestinationsModal } from '@/components/admin/AudienceDestinations'
 import { CourseCover } from '@/components/content/CourseCover'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -11,18 +13,17 @@ import { Spinner } from '@/components/ui/Spinner'
 import { useCatalog } from '@/context/CatalogContext'
 import { useFeedback } from '@/context/FeedbackContext'
 import { trailAdminApi } from '@/lib/adminApi'
+import { AUDIENCE_NOT_ASSIGNED, audienceDestinations, audienceFilterValues } from '@/lib/audience'
 import { formatDate, formatMinutes } from '@/lib/format'
+import { studentPreviewPath } from '@/lib/studentPreview'
 import type { AdminTrail } from '@/types'
 
-const NOT_ASSIGNED = '(Não atribuído)'
+function trailDestinations(trail: AdminTrail) {
+  return audienceDestinations(trail.audience)
+}
 
 function audienceValues(trail: AdminTrail) {
-  const values = [
-    ...trail.audience.classes.map((item) => `Classe · ${item.name}`),
-    ...trail.audience.sectors.map((item) => `Setor · ${item.name}`),
-    ...trail.audience.users.map((item) => `Colaborador · ${item.name}`),
-  ]
-  return values.length > 0 ? values : [NOT_ASSIGNED]
+  return audienceFilterValues(trailDestinations(trail))
 }
 
 function hoursLabel(hours: number) {
@@ -41,6 +42,8 @@ export function AdminTrailsPanel() {
   const [trails, setTrails] = useState<AdminTrail[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<AdminTrail | null>(null)
+  const [assigning, setAssigning] = useState<AdminTrail | null>(null)
+  const [viewingAudience, setViewingAudience] = useState<AdminTrail | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -144,31 +147,15 @@ export function AdminTrailsPanel() {
         key: 'audience',
         header: 'Destinado a',
         filterValues: audienceValues,
-        emptyValues: [NOT_ASSIGNED],
-        render: (trail) => {
-          const values = audienceValues(trail)
-          if (values[0] === NOT_ASSIGNED) {
-            return (
-              <span className="rounded-full border border-line bg-fill px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-muted">
-                Não atribuído
-              </span>
-            )
-          }
-          return (
-            <div className="flex max-w-[260px] flex-wrap gap-1">
-              {values.slice(0, 3).map((value) => (
-                <span key={value} className="rounded-full bg-fill px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink">
-                  {value}
-                </span>
-              ))}
-              {values.length > 3 ? (
-                <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent" title={values.slice(3).join('\n')}>
-                  +{values.length - 3}
-                </span>
-              ) : null}
-            </div>
-          )
-        },
+        emptyValues: [AUDIENCE_NOT_ASSIGNED],
+        className: 'w-px whitespace-nowrap',
+        render: (trail) => (
+          <AudienceDestinationsCell
+            destinations={trailDestinations(trail)}
+            itemTitle={trail.title}
+            onView={() => setViewingAudience(trail)}
+          />
+        ),
       },
       {
         key: 'duration',
@@ -198,12 +185,30 @@ export function AdminTrailsPanel() {
           <div className="flex justify-end gap-1">
             <button
               type="button"
+              title="Destinar"
+              aria-label={`Destinar ${trail.title}`}
+              onClick={() => setAssigning(trail)}
+              className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
+            >
+              <UsersRound size={16} />
+            </button>
+            <button
+              type="button"
               title="Editar"
               aria-label={`Editar ${trail.title}`}
               onClick={() => navigate(`/admin/trilhas/${trail.id}/editar`)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
             >
               <Pencil size={16} />
+            </button>
+            <button
+              type="button"
+              title="Testar visão aluno"
+              aria-label={`Testar visão aluno de ${trail.title}`}
+              onClick={() => navigate(studentPreviewPath(`/trilha/${trail.id}`, true))}
+              className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
+            >
+              <Eye size={16} />
             </button>
             <button
               type="button"
@@ -218,7 +223,7 @@ export function AdminTrailsPanel() {
         ),
       },
     ],
-    [navigate],
+    [navigate, setAssigning, setViewingAudience],
   )
 
   return (
@@ -278,6 +283,41 @@ export function AdminTrailsPanel() {
           <strong className="text-ink">Esta ação não pode ser desfeita.</strong>
         </p>
       </ConfirmDialog>
+
+      <AudienceDestinationsModal
+        open={Boolean(viewingAudience)}
+        title={viewingAudience?.title ?? ''}
+        kind="trail"
+        destinations={viewingAudience ? trailDestinations(viewingAudience) : []}
+        onClose={() => setViewingAudience(null)}
+      />
+
+      <AssignAudienceDialog
+        target={
+          assigning
+            ? {
+                kind: 'trail',
+                id: assigning.id,
+                title: assigning.title,
+                audience: {
+                  userIds: assigning.audience.users.map((item) => item.id),
+                  sectorIds: assigning.audience.sectors.map((item) => item.id),
+                  classIds: assigning.audience.classes.map((item) => item.id),
+                },
+                mandatory: assigning.mandatory,
+                dueBusinessDays: assigning.dueBusinessDays,
+              }
+            : null
+        }
+        onClose={() => setAssigning(null)}
+        onSave={async (target, value) => {
+          await trailAdminApi.assign(target.id, value)
+          setAssigning(null)
+          showToast('Destinação da trilha salva.')
+          reloadCatalog()
+          await load()
+        }}
+      />
     </>
   )
 }

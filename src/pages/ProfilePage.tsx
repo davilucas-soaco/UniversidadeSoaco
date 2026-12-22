@@ -1,10 +1,12 @@
 import { ProfileAccountCard } from '@/components/profile/ProfileAccountCard'
+import { BackButton } from '@/components/ui/BackButton'
 import { ProfileCoursesCard } from '@/components/profile/ProfileCoursesCard'
 import { ProfileHero } from '@/components/profile/ProfileHero'
 
 export function ProfilePage() {
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 pb-12">
+      <BackButton fallback="/" />
       <div data-tour="profile-hero">
         <ProfileHero />
       </div>

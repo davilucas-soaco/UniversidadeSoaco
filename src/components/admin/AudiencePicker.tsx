@@ -149,7 +149,16 @@ export function AudiencePicker({
               role="radio"
               aria-checked={kind === item.value}
               onClick={() => {
-                setKind(item.value)
+                if (kind === item.value) {
+                  setKind(null)
+                  onChange({
+                    ...value,
+                    sectorIds: item.value === 'sector' ? [] : value.sectorIds,
+                    classIds: item.value === 'class' ? [] : value.classIds,
+                  })
+                } else {
+                  setKind(item.value)
+                }
                 setGroupQuery('')
               }}
               className={cn(

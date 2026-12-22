@@ -1,4 +1,3 @@
-import { DeadlinesCard } from '@/components/dashboard/DeadlinesCard'
 import { HeroBanner } from '@/components/dashboard/HeroBanner'
 import { KpiCards } from '@/components/dashboard/KpiCards'
 import { LearningEvolution } from '@/components/dashboard/LearningEvolution'
@@ -18,11 +17,8 @@ export function DashboardPage() {
         <div className="relative lg:col-span-4">
           <RankingCard className="lg:absolute lg:inset-0" />
         </div>
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-12">
           <MyCoursesSection />
-        </div>
-        <div className="lg:col-span-4">
-          <DeadlinesCard />
         </div>
       </div>
     </div>

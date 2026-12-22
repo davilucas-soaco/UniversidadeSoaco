@@ -23,7 +23,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <div className="absolute inset-0 bg-[#041e42]/55 lg:bg-transparent lg:bg-gradient-to-l lg:from-[#041e42]/80 lg:via-[#041e42]/25 lg:to-transparent" />
       </div>
 
-      <div className="relative w-full max-w-md rounded-2xl border border-line/70 bg-elevated/85 p-8 shadow-card backdrop-blur-xl sm:p-10">
+      <div className="soaco-auth-card relative w-full max-w-md rounded-2xl bg-elevated/85 p-8 shadow-card backdrop-blur-xl sm:p-10">
         <BrandMark onDark={isDark} className="mb-6 lg:hidden" />
         <h1 className="text-center font-display text-2xl font-bold tracking-tight text-ink">{title}</h1>
         <p className="mt-1 text-center text-sm text-muted">{subtitle}</p>

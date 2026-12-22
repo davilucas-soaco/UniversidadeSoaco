@@ -141,7 +141,7 @@ const coursesTour: OnboardingTourDefinition = {
     {
       id: 'actions',
       title: 'Atalhos',
-      description: '"Certificados" mostra os cursos concluídos e "Catálogo" reunirá os cursos abertos para inscrição.',
+      description: '"Certificados" mostra os cursos concluídos.',
       element: tour('courses-actions'),
       position: 'left',
     },
@@ -180,16 +180,16 @@ const lessonTour: OnboardingTourDefinition = {
     },
     {
       id: 'tools',
-      title: 'Notas e compartilhamento',
-      description: 'Abra as suas anotações ou copie o link da aula. O seu progresso é salvo automaticamente.',
+      title: 'Compartilhamento',
+      description: 'Copie o link da aula. O seu progresso é salvo automaticamente.',
       element: tour('lesson-tools'),
       position: 'top',
     },
     {
       id: 'workspace',
-      title: 'Visão geral, avaliações, discussão e anotações',
+      title: 'Visão geral, avaliações, comentários e anotações',
       description:
-        'Leia a descrição do curso, avalie o conteúdo, converse com a turma e faça anotações marcadas com o tempo do vídeo.',
+        'Leia a descrição do curso, avalie o conteúdo, comente com a turma e faça anotações marcadas com o tempo do vídeo.',
       element: tour('lesson-workspace'),
       position: 'top',
     },
@@ -268,7 +268,7 @@ const adminCoursesTour: OnboardingTourDefinition = {
       id: 'table',
       title: 'Cursos cadastrados',
       description:
-        'Pesquise na busca acima e filtre ou ordene clicando no cabeçalho das colunas. Nas ações de cada linha você edita, abre a aula como aluno ou exclui o curso.',
+        'Pesquise na busca acima e filtre ou ordene clicando no cabeçalho das colunas. Nas ações de cada linha você destina o público, edita, testa a visão do aluno ou exclui o curso.',
       element: `${tour('admin-courses-table')} thead`,
       position: 'bottom',
     },
@@ -285,7 +285,7 @@ const courseFormTour: OnboardingTourDefinition = {
     {
       id: 'info',
       title: '1 · Informações',
-      description: 'Nome, categoria, carga horária, pontos e a descrição que o colaborador vê na aula.',
+      description: 'Nome, categoria, pontos e a descrição que o colaborador vê na aula. A carga horária soma os vídeos e a leitura dos documentos.',
       element: tour('course-info'),
       position: 'bottom',
     },
@@ -308,7 +308,7 @@ const courseFormTour: OnboardingTourDefinition = {
     {
       id: 'mandatory',
       title: 'Obrigatório e prazo',
-      description: 'Cursos obrigatórios aparecem nos prazos do colaborador até a data definida.',
+      description: 'Informe quantos dias úteis o colaborador tem para concluir. Fins de semana não contam. Depois do prazo, o acesso é bloqueado.',
       element: tour('course-mandatory'),
       position: 'top',
     },
@@ -440,6 +440,44 @@ const usersTour: OnboardingTourDefinition = {
   ],
 }
 
+const indicatorsTour: OnboardingTourDefinition = {
+  id: 'indicadores',
+  label: 'Indicadores',
+  paths: ['/admin/indicadores'],
+  ready: tour('indicators-filters'),
+  steps: [
+    {
+      id: 'filters',
+      title: 'Recorte da visão',
+      description: 'Filtre por data de início e fim, setor, classe, curso ou trilha para recortar a visão da equipe.',
+      element: tour('indicators-filters'),
+      position: 'bottom',
+    },
+    {
+      id: 'kpis',
+      title: 'Resumo',
+      description: 'Os cards mostram conclusão, vencidos, quem ainda não começou e o aproveitamento nas provas.',
+      element: tour('indicators-kpis'),
+      position: 'bottom',
+    },
+    {
+      id: 'charts',
+      title: 'Gráficos',
+      description: 'A distribuição mostra a situação das destinações. Ao lado, aparecem os cursos ou setores com menor conclusão.',
+      element: tour('indicators-charts'),
+      position: 'top',
+    },
+    {
+      id: 'attention',
+      title: 'Quem precisa de atenção',
+      description: 'A lista reúne obrigatórios vencidos e quem ainda não iniciou o curso destinado.',
+      element: tour('indicators-attention'),
+      position: 'top',
+    },
+    replayStep,
+  ],
+}
+
 const settingsTour: OnboardingTourDefinition = {
   id: 'configuracoes',
   label: 'Configurações',
@@ -507,6 +545,7 @@ export const onboardingTours: OnboardingTourDefinition[] = [
   trailFormTour,
   learnerTrailTour,
   usersTour,
+  indicatorsTour,
   settingsTour,
 ]
 

@@ -6,6 +6,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { requireAuth } from './middleware/auth.js'
 import { requireRole } from './middleware/requireRole.js'
 import adminCursoRoutes from './routes/adminCursoRoutes.js'
+import adminIndicadorRoutes from './routes/adminIndicadorRoutes.js'
 import adminRoutes from './routes/adminRoutes.js'
 import adminTrilhaRoutes from './routes/adminTrilhaRoutes.js'
 import authRoutes from './routes/authRoutes.js'
@@ -13,6 +14,7 @@ import cursoRoutes from './routes/cursoRoutes.js'
 import emailRoutes from './routes/emailRoutes.js'
 import meRoutes from './routes/meRoutes.js'
 import provaRoutes from './routes/provaRoutes.js'
+import trilhaRoutes from './routes/trilhaRoutes.js'
 
 const app = express()
 const backendRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -30,7 +32,9 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes)
 app.use('/api/me', requireAuth, meRoutes)
 app.use('/api/cursos', requireAuth, cursoRoutes)
+app.use('/api/trilhas', requireAuth, trilhaRoutes)
 app.use('/api/admin/cursos', requireAuth, requireRole('administrador', 'gestor_conteudo'), adminCursoRoutes)
+app.use('/api/admin/indicadores', requireAuth, requireRole('administrador', 'gestor_conteudo'), adminIndicadorRoutes)
 app.use('/api/admin/email', requireAuth, requireRole('administrador'), emailRoutes)
 app.use('/api/admin/provas', requireAuth, requireRole('administrador', 'gestor_conteudo'), provaRoutes)
 app.use('/api/admin/trilhas', requireAuth, requireRole('administrador', 'gestor_conteudo'), adminTrilhaRoutes)

@@ -4,7 +4,7 @@ import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
 import { caminhoUpload } from '../config/uploads.js'
-import { cursoDestinadoAoUsuario, obterCursoParaUsuario } from '../services/cursosUsuario.js'
+import { bloqueioDePrazo, cursoDestinadoAoUsuario, obterCursoParaUsuario } from '../services/cursosUsuario.js'
 import { carregarArvore, recalcularMatricula, unidadesDoCurso } from '../services/etapasCurso.js'
 import { corrigirProva } from '../services/provas.js'
 import { bloqueioDoCurso } from '../services/trilhas.js'
@@ -79,6 +79,14 @@ async function etapaDoColaborador(req: Request, res: Response, avancar: boolean)
   if (!(await cursoDestinadoAoUsuario(cursoId, usuarioId))) {
     res.status(403).json({ error: 'Este curso não foi destinado a você.' })
     return null
+  }
+  if (avancar) {
+    const prazo = await bloqueioDePrazo(usuarioId, cursoId)
+    if (prazo) {
+      const dias = prazo.businessDays === 1 ? '1 dia útil' : `${prazo.businessDays} dias úteis`
+      res.status(403).json({ error: `O acesso está bloqueado porque excedeu o prazo de finalização de ${dias}.` })
+      return null
+    }
   }
 
   const [curso, arvore] = await Promise.all([
@@ -216,10 +224,14 @@ router.get(
   asyncHandler(async (req, res) => {
     const usuarioId = req.user!.sub
     const documento = await prisma.cursoDocumento.findFirst({ where: { id: req.params.docId, cursoId: req.params.id } })
-    const permitido =
-      documento && ((await ehGestao(usuarioId)) || (await cursoDestinadoAoUsuario(documento.cursoId, usuarioId)))
+    const gestao = await ehGestao(usuarioId)
+    const permitido = documento && (gestao || (await cursoDestinadoAoUsuario(documento.cursoId, usuarioId)))
     if (!documento || !permitido) {
       res.status(404).json({ error: 'Documento não encontrado.' })
+      return
+    }
+    if (!gestao && (await bloqueioDePrazo(usuarioId, documento.cursoId))) {
+      res.status(403).json({ error: 'O acesso está bloqueado porque excedeu o prazo de finalização.' })
       return
     }
 

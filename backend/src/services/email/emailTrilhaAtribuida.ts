@@ -14,12 +14,13 @@ export type DadosEmailTrilhaAtribuida = {
   obrigatorio: boolean
   /** yyyy-mm-dd */
   prazo: string | null
+  diasUteis?: number | null
 }
 
 const MAX_CURSOS_LISTADOS = 8
 
 /** E-mail enviado quando uma trilha passa a ser destinada ao colaborador. */
-export function emailTrilhaAtribuida({ nome, link, trilha, obrigatorio, prazo }: DadosEmailTrilhaAtribuida) {
+export function emailTrilhaAtribuida({ nome, link, trilha, obrigatorio, prazo, diasUteis }: DadosEmailTrilhaAtribuida) {
   const assunto = obrigatorio
     ? `Nova trilha obrigatória para você: ${trilha.titulo}`
     : `Nova trilha para você na Universidade Só Aço: ${trilha.titulo}`
@@ -35,7 +36,13 @@ export function emailTrilhaAtribuida({ nome, link, trilha, obrigatorio, prazo }:
       <tr>
         <td style="padding:14px 16px;font-size:14px;line-height:1.5;color:${CORES.texto};">
           <strong style="color:${CORES.laranjaEscuro};">Trilha obrigatória.</strong>
-          ${prazo ? `Conclua todos os cursos até <strong>${escapar(dataLegivel(prazo))}</strong>.` : 'Conclua todos os cursos para ficar em dia.'}
+          ${
+            diasUteis && prazo
+              ? `Conclua todos os cursos em <strong>${diasUteis} ${diasUteis === 1 ? 'dia útil' : 'dias úteis'}</strong>, até <strong>${escapar(dataLegivel(prazo))}</strong>. Depois disso, o acesso é bloqueado.`
+              : prazo
+                ? `Conclua todos os cursos até <strong>${escapar(dataLegivel(prazo))}</strong>.`
+                : 'Conclua todos os cursos para ficar em dia.'
+          }
         </td>
       </tr>
     </table>`

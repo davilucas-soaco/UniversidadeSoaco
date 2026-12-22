@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { DocumentDropzone } from '@/components/admin/DocumentDropzone'
 import { VideoEmbed } from '@/components/lesson/VideoEmbed'
-import { profileFieldClass } from '@/components/profile/fields'
+import { lockedFieldClass, profileFieldClass } from '@/components/profile/fields'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { documentKindLabel, formatBytes } from '@/lib/documents'
@@ -178,6 +178,7 @@ type StageEditorProps = {
   exams: ExamSummary[] | null
   onCreateExam: () => void
   onEditExam: (examId: string) => void
+  readOnly?: boolean
 }
 
 function ActionButton({ label, icon, onClick, disabled, danger }: {
@@ -222,6 +223,7 @@ export function StageEditor({
   exams,
   onCreateExam,
   onEditExam,
+  readOnly,
 }: StageEditorProps) {
   const group = isGroup(stage)
   const embed = parseVideoUrl(stage.videoUrl)
@@ -232,18 +234,20 @@ export function StageEditor({
   return (
     <div className="flex flex-col gap-5 p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="flex min-w-0 flex-1 flex-col gap-2">
+        <label className={cn('flex min-w-0 flex-1 flex-col gap-2', readOnly && 'cursor-not-allowed')}>
           <span className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
             {isChild ? 'Subetapa' : 'Etapa'} {number}
           </span>
           <input
             value={stage.title}
+            disabled={readOnly}
             onChange={(event) => onChange({ title: event.target.value })}
-            className={cn(profileFieldClass, 'font-display text-base font-semibold')}
+            className={cn(profileFieldClass, 'font-display text-base font-semibold', readOnly && lockedFieldClass)}
             placeholder={isChild ? 'Nome da subetapa' : 'Nome da etapa'}
             maxLength={160}
           />
         </label>
+        {readOnly ? null : (
         <div className="flex flex-wrap items-center gap-1.5">
           <ActionButton
             label={isChild ? 'Mover para cima' : 'Mover para a esquerda'}
@@ -269,17 +273,19 @@ export function StageEditor({
           )}
           <ActionButton label="Excluir etapa" icon={<Trash2 size={16} />} onClick={onRemove} disabled={!canRemove} danger />
         </div>
+        )}
       </div>
 
-      <label className="flex flex-col gap-2">
+      <label className={cn('flex flex-col gap-2', readOnly && 'cursor-not-allowed')}>
         <span className="font-display text-xs font-semibold tracking-wide text-ink">Descrição</span>
         <textarea
           value={stage.description}
+          disabled={readOnly}
           onChange={(event) => onChange({ description: event.target.value })}
           rows={2}
           maxLength={1000}
           placeholder="O que o colaborador aprende nesta etapa (opcional)"
-          className={cn(profileFieldClass, 'h-auto resize-y py-2.5')}
+          className={cn(profileFieldClass, 'h-auto resize-y py-2.5', readOnly && lockedFieldClass)}
         />
       </label>
 
@@ -296,14 +302,16 @@ export function StageEditor({
               <p className="text-xs text-muted">O conteúdo fica em cada subetapa. Selecione uma no pipeline para editar.</p>
             </div>
           </div>
-          <Button variant="secondary" size="sm" icon={<Plus size={15} />} onClick={onAddChild}>
-            Subetapa
-          </Button>
+          {readOnly ? null : (
+            <Button variant="secondary" size="sm" icon={<Plus size={15} />} onClick={onAddChild}>
+              Subetapa
+            </Button>
+          )}
         </div>
       ) : (
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div role="radiogroup" aria-label="Conteúdo da etapa" className="inline-flex w-fit rounded-xl border border-line bg-fill p-1">
+            <div role="radiogroup" aria-label="Conteúdo da etapa" className={cn('inline-flex w-fit rounded-xl border border-line bg-fill p-1', readOnly && 'cursor-not-allowed')}>
               {kinds.map((item) => (
                 <button
                   key={item.value}
@@ -311,9 +319,10 @@ export function StageEditor({
                   role="radio"
                   aria-checked={stage.kind === item.value}
                   title={item.hint}
+                  disabled={readOnly}
                   onClick={() => onChange({ kind: item.value })}
                   className={cn(
-                    'soaco-press inline-flex items-center gap-2 rounded-lg px-4 py-2 font-display text-xs font-semibold transition',
+                    'soaco-press inline-flex items-center gap-2 rounded-lg px-4 py-2 font-display text-xs font-semibold transition disabled:pointer-events-none disabled:cursor-default disabled:opacity-50',
                     stage.kind === item.value ? 'bg-accent text-accent-ink shadow-sm' : 'text-muted hover:text-ink',
                   )}
                 >
@@ -322,7 +331,7 @@ export function StageEditor({
                 </button>
               ))}
             </div>
-            {!isChild ? (
+            {!isChild && !readOnly ? (
               <Button variant="ghost" size="sm" icon={<Plus size={15} />} onClick={onAddChild}>
                 Adicionar subetapa
               </Button>
@@ -332,14 +341,15 @@ export function StageEditor({
           {stage.kind === 'video' ? (
             <div className="flex flex-col gap-4">
               <VideoEmbed info={embed} title={stage.title.trim() || 'Prévia da etapa'} className="shadow-card" />
-              <label className="flex flex-col gap-2">
+              <label className={cn('flex flex-col gap-2', readOnly && 'cursor-not-allowed')}>
                 <span className="inline-flex items-center gap-1.5 font-display text-xs font-semibold tracking-wide text-ink">
                   <Link2 size={15} className="text-muted" /> Link do vídeo
                 </span>
                 <input
                   value={stage.videoUrl}
+                  disabled={readOnly}
                   onChange={(event) => onChange({ videoUrl: event.target.value })}
-                  className={cn(profileFieldClass, videoTyped && !embed && 'border-danger/60')}
+                  className={cn(profileFieldClass, videoTyped && !embed && !readOnly && 'border-danger/60', readOnly && lockedFieldClass)}
                   placeholder="https://www.youtube.com/watch?v=…"
                   inputMode="url"
                   autoComplete="off"
@@ -362,33 +372,37 @@ export function StageEditor({
                           {documentKindLabel(doc.mime, doc.name)} · {formatBytes(doc.size)} · já publicado
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        aria-label={`Remover ${doc.name}`}
-                        onClick={() =>
-                          onChange({
-                            documents: stage.documents.filter((item) => item.id !== doc.id),
-                            removedDocumentIds: [...stage.removedDocumentIds, doc.id],
-                          })
-                        }
-                        className="soaco-press rounded-lg p-2 text-muted hover:bg-fill hover:text-danger"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      {readOnly ? null : (
+                        <button
+                          type="button"
+                          aria-label={`Remover ${doc.name}`}
+                          onClick={() =>
+                            onChange({
+                              documents: stage.documents.filter((item) => item.id !== doc.id),
+                              removedDocumentIds: [...stage.removedDocumentIds, doc.id],
+                            })
+                          }
+                          className="soaco-press rounded-lg p-2 text-muted hover:bg-fill hover:text-danger"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
               ) : null}
-              <DocumentDropzone files={stage.files} onChange={(files) => onChange({ files })} />
+              {readOnly ? null : <DocumentDropzone files={stage.files} onChange={(files) => onChange({ files })} />}
             </div>
           ) : stage.kind === 'exam' ? (
-            <ExamPicker
-              exams={exams}
-              value={stage.examId}
-              onChange={(examId) => onChange({ examId })}
-              onCreate={onCreateExam}
-              onEdit={onEditExam}
-            />
+            <fieldset disabled={readOnly} className="min-w-0 border-0 p-0">
+              <ExamPicker
+                exams={exams}
+                value={stage.examId}
+                onChange={(examId) => onChange({ examId })}
+                onCreate={onCreateExam}
+                onEdit={onEditExam}
+              />
+            </fieldset>
           ) : null}
         </>
       )}

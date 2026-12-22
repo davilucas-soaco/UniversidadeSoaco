@@ -19,7 +19,7 @@ function Stars({ value, size = 14 }: { value: number; size?: number }) {
 }
 
 /** Aba "Avaliações" da aula: nota média, distribuição e comentários reais dos colaboradores. */
-export function CourseReviewsPanel({ courseId }: { courseId: string }) {
+export function CourseReviewsPanel({ courseId, readOnly = false }: { courseId: string; readOnly?: boolean }) {
   const { showToast } = useFeedback()
   const { data, status, error, submit } = useCourseReviews(courseId)
   const [draft, setDraft] = useState<{ rating: number; comment: string } | null>(null)
@@ -95,53 +95,59 @@ export function CourseReviewsPanel({ courseId }: { courseId: string }) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-xl border border-line bg-elevated p-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-display text-sm font-semibold text-ink">
-            Sua avaliação{data.mine && !draft ? <span className="ml-2 text-xs font-normal text-muted">enviada</span> : null}
-          </span>
-          <div className="flex items-center gap-1 text-accent">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <button
-                key={star}
-                type="button"
-                aria-label={`${star} ${star === 1 ? 'estrela' : 'estrelas'}`}
-                onClick={() => setDraft({ rating: star, comment })}
-                className="transition-transform hover:scale-110"
-              >
-                <Star size={22} fill={star <= rating ? 'currentColor' : 'transparent'} />
-              </button>
-            ))}
-          </div>
-        </div>
-        {rating > 0 ? (
-          <>
-            <textarea
-              value={comment}
-              onChange={(event) => setDraft({ rating, comment: event.target.value })}
-              rows={3}
-              maxLength={1000}
-              placeholder="Conte o que achou do curso (opcional)"
-              className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted/70 focus:border-accent/60 focus:outline-none"
-            />
-            <div className="flex justify-end gap-2">
-              {draft ? (
-                <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={saving}>
-                  Cancelar
-                </Button>
-              ) : null}
-              <Button
-                size="sm"
-                onClick={() => void send()}
-                disabled={saving || !changed}
-                icon={saving ? <Spinner className="h-4 w-4" /> : undefined}
-              >
-                {data.mine ? 'Atualizar avaliação' : 'Enviar avaliação'}
-              </Button>
+      {readOnly ? (
+        <p className="rounded-xl border border-dashed border-line px-4 py-3 text-sm text-muted">
+          Na simulação da visão do aluno, as avaliações ficam só para consulta.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3 rounded-xl border border-line bg-elevated p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-display text-sm font-semibold text-ink">
+              Sua avaliação{data.mine && !draft ? <span className="ml-2 text-xs font-normal text-muted">enviada</span> : null}
+            </span>
+            <div className="flex items-center gap-1 text-accent">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  aria-label={`${star} ${star === 1 ? 'estrela' : 'estrelas'}`}
+                  onClick={() => setDraft({ rating: star, comment })}
+                  className="transition-transform hover:scale-110"
+                >
+                  <Star size={22} fill={star <= rating ? 'currentColor' : 'transparent'} />
+                </button>
+              ))}
             </div>
-          </>
-        ) : null}
-      </div>
+          </div>
+          {rating > 0 ? (
+            <>
+              <textarea
+                value={comment}
+                onChange={(event) => setDraft({ rating, comment: event.target.value })}
+                rows={3}
+                maxLength={1000}
+                placeholder="Conte o que achou do curso (opcional)"
+                className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted/70 focus:border-accent/60 focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                {draft ? (
+                  <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={saving}>
+                    Cancelar
+                  </Button>
+                ) : null}
+                <Button
+                  size="sm"
+                  onClick={() => void send()}
+                  disabled={saving || !changed}
+                  icon={saving ? <Spinner className="h-4 w-4" /> : undefined}
+                >
+                  {data.mine ? 'Atualizar avaliação' : 'Enviar avaliação'}
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
 
       {data.reviews.length === 0 ? (
         <p className="text-center text-sm text-muted">Ainda não há comentários sobre este curso.</p>

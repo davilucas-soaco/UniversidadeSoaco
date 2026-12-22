@@ -1,10 +1,12 @@
 import { Lock, Play } from 'lucide-react'
 import { CourseCover } from '@/components/content/CourseCover'
+import { deadlineMessage } from '@/lib/deadline'
 import { daysUntil, dueLabel, formatMinutes } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import type { Course } from '@/types'
 
 function ctaFor(course: Course) {
+  if (course.deadlineLock) return 'Acesso bloqueado'
   if (course.lockedBy) return 'Bloqueado na trilha'
   if (course.status === 'concluido') return course.certificate?.code ? 'Certificado ou revisar' : 'Revisar'
   if (course.status === 'pendente') return 'Assistir'
@@ -16,6 +18,14 @@ function durationLabel(hours: number) {
 }
 
 function CoverBadge({ course }: { course: Course }) {
+  if (course.deadlineLock) {
+    return (
+      <span className="rounded bg-[#93000a] px-2 py-0.5 font-display text-[10px] font-bold tracking-wide text-[#ffdad6] uppercase">
+        Prazo excedido
+      </span>
+    )
+  }
+
   const urgent = Boolean(
     course.mandatory && course.dueDate && course.status !== 'concluido' && daysUntil(course.dueDate) <= 7,
   )
@@ -69,7 +79,7 @@ export function CourseCard({
           <div className="absolute inset-0 bg-black/0 transition group-hover:bg-black/35" />
           <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black shadow">
-              {course.lockedBy ? <Lock size={14} /> : <Play size={14} fill="currentColor" className="ml-px" />}
+              {course.deadlineLock || course.lockedBy ? <Lock size={14} /> : <Play size={14} fill="currentColor" className="ml-px" />}
             </span>
           </span>
         </div>
@@ -106,9 +116,9 @@ export function CourseCard({
         <div className="absolute top-2.5 left-2.5">
           <CoverBadge course={course} />
         </div>
-        {course.lockedBy ? (
+        {course.deadlineLock || course.lockedBy ? (
           <span
-            title={`Libera ao concluir "${course.lockedBy.courseTitle}"`}
+            title={course.deadlineLock ? deadlineMessage(course.deadlineLock.businessDays) : `Libera ao concluir "${course.lockedBy?.courseTitle}"`}
             className="absolute top-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm"
           >
             <Lock size={14} />
@@ -117,7 +127,7 @@ export function CourseCard({
 
         <span className="absolute inset-0 flex items-center justify-center opacity-0 transition duration-300 group-hover:opacity-100">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-black shadow-lg">
-            {course.lockedBy ? <Lock size={20} /> : <Play size={22} fill="currentColor" className="ml-0.5" />}
+            {course.deadlineLock || course.lockedBy ? <Lock size={20} /> : <Play size={22} fill="currentColor" className="ml-0.5" />}
           </span>
         </span>
 

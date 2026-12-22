@@ -2,7 +2,7 @@ import { useCourseSummary } from '@/context/CatalogContext'
 import { progressStatusLabel } from '@/lib/courseStats'
 import { cn } from '@/lib/cn'
 
-const MASCOT_URL = '/mascot/soaco-mascot.png?v=edges2'
+const MASCOT_URL = '/mascot/soaco-mascot.png?v=edges3'
 
 export function MascotViewport({ className }: { className?: string }) {
   const percent = useCourseSummary().averageProgress

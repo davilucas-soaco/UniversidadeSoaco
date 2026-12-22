@@ -18,6 +18,7 @@ export type DadosEmailCursoAtribuido = {
   obrigatorio: boolean
   /** yyyy-mm-dd */
   prazo: string | null
+  diasUteis?: number | null
 }
 
 const MAX_ETAPAS_LISTADAS = 6
@@ -68,7 +69,7 @@ function passo(numero: number, titulo: string, texto: string) {
 }
 
 /** E-mail enviado quando um curso passa a ser destinado ao colaborador. */
-export function emailCursoAtribuido({ nome, link, curso, obrigatorio, prazo }: DadosEmailCursoAtribuido) {
+export function emailCursoAtribuido({ nome, link, curso, obrigatorio, prazo, diasUteis }: DadosEmailCursoAtribuido) {
   const assunto = obrigatorio
     ? `Novo curso obrigatório para você: ${curso.titulo}`
     : `Novo curso para você na Universidade Só Aço: ${curso.titulo}`
@@ -89,7 +90,7 @@ export function emailCursoAtribuido({ nome, link, curso, obrigatorio, prazo }: D
         <td style="padding:14px 16px;">
           <p style="margin:0;font-size:14px;line-height:1.5;color:${CORES.texto};">
             <strong style="color:${CORES.laranjaEscuro};">Curso obrigatório.</strong>
-            Conclua até <strong>${escapar(dataLegivel(prazo))}</strong> para ficar em dia com a sua trilha.
+            ${diasUteis ? `Conclua em <strong>${diasUteis} ${diasUteis === 1 ? 'dia útil' : 'dias úteis'}</strong>, até <strong>${escapar(dataLegivel(prazo))}</strong>.` : `Conclua até <strong>${escapar(dataLegivel(prazo))}</strong>.`} Depois disso, o acesso é bloqueado.
           </p>
         </td>
       </tr>

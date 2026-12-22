@@ -8,10 +8,12 @@ import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
 import { caminhoUpload, pastaDocumentosCurso, uploadsRoot } from '../config/uploads.js'
 import { capaDosVideos } from '../services/capaCurso.js'
+import { atualizarCargaHoraria, segundosDeDocumentoSalvo, segundosDeLeitura, segundosDoVideo } from '../services/duracaoConteudo.js'
 import { urlCapa } from '../utils/capaUrl.js'
 import { etapaInclude, montarArvore, unidadesDoCurso, type EtapaArvore } from '../services/etapasCurso.js'
 import { avisarNovosDestinatarios, destinatariosDoCurso, novos } from '../services/notificacaoCursos.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
+import { chaveDestino, prazoEmDiasUteis } from '../utils/diasUteis.js'
 import { lerVideo } from '../utils/video.js'
 
 const router = Router()
@@ -37,7 +39,7 @@ const cursoSchema = z
     title: z.string().trim().min(2, 'Informe o nome do curso.').max(160),
     category: z.string().trim().min(2, 'Informe a categoria.').max(80),
     description: z.string().trim().max(2000).default(''),
-    durationHours: z.number().min(0.25, 'A carga horária mínima é de 15 minutos.').max(500),
+    durationHours: z.number().min(0).max(500),
     points: z.number().int().min(0).max(1000),
     sequential: z.boolean().default(false),
     certificate: z.boolean().default(true),
@@ -50,13 +52,12 @@ const cursoSchema = z
     mandatory: z.boolean().default(false),
     /** custom = manter a imagem enviada. video = miniatura do primeiro vídeo. */
     coverSource: z.enum(['custom', 'video']).default('video'),
-    dueDate: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Prazo inválido.')
-      .nullable()
-      .optional(),
+    dueBusinessDays: z.number().int().min(1, 'Informe pelo menos 1 dia útil.').max(365).nullable().optional(),
   })
   .superRefine((valor, ctx) => {
+    if (valor.mandatory && !valor.dueBusinessDays) {
+      ctx.addIssue({ code: 'custom', path: ['dueBusinessDays'], message: 'Defina o prazo do curso obrigatório em dias úteis.' })
+    }
     if (valor.audience.sectorIds.length > 0 && valor.audience.classIds.length > 0) {
       ctx.addIssue({ code: 'custom', path: ['audience'], message: 'Destine o curso a setores ou a classes, não aos dois.' })
     }
@@ -133,6 +134,7 @@ function toCursoAdmin(curso: CursoAdmin) {
     },
     mandatory: atribuicoes.some((item) => item.obrigatorio),
     dueDate: prazos[0] ?? null,
+    dueBusinessDays: atribuicoes.find((item) => item.obrigatorio && item.prazoDiasUteis)?.prazoDiasUteis ?? null,
     trails: curso.trilhas.map((item) => ({ id: item.trilha.id, title: item.trilha.titulo })),
     createdAt: curso.criadoEm.toISOString(),
     updatedAt: curso.atualizadoEm.toISOString(),
@@ -248,21 +250,57 @@ async function salvarEtapas(tx: Prisma.TransactionClient, cursoId: string, input
   return { ids, arquivosRemovidos }
 }
 
+type Destinacao = {
+  audience: CursoInput['audience']
+  mandatory: boolean
+  dueBusinessDays?: number | null
+}
+
+const destinacaoSchema = z
+  .object({
+    audience: z.object({
+      userIds: z.array(z.string()).max(2000).default([]),
+      sectorIds: z.array(z.number().int().positive()).max(200).default([]),
+      classIds: z.array(z.number().int().positive()).max(200).default([]),
+    }),
+    mandatory: z.boolean().default(false),
+    dueBusinessDays: z.number().int().min(1, 'Informe pelo menos 1 dia útil.').max(365).nullable().optional(),
+  })
+  .superRefine((valor, ctx) => {
+    if (valor.mandatory && !valor.dueBusinessDays) {
+      ctx.addIssue({ code: 'custom', path: ['dueBusinessDays'], message: 'Defina o prazo do curso obrigatório em dias úteis.' })
+    }
+    if (valor.audience.sectorIds.length > 0 && valor.audience.classIds.length > 0) {
+      ctx.addIssue({ code: 'custom', path: ['audience'], message: 'Destine o curso a setores ou a classes, não aos dois.' })
+    }
+  })
+
 /** Substitui as atribuições diretas do curso pelas escolhidas no formulário (as das trilhas ficam). */
-async function salvarAtribuicoes(tx: Prisma.TransactionClient, cursoId: string, input: CursoInput, autorId: string) {
+async function salvarAtribuicoes(tx: Prisma.TransactionClient, cursoId: string, input: Destinacao, autorId: string) {
+  const anteriores = await tx.atribuicao.findMany({ where: { cursoId, trilhaId: null } })
+  const inicioPorAlvo = new Map(anteriores.map((item) => [chaveDestino(item), item.criadoEm]))
   await tx.atribuicao.deleteMany({ where: { cursoId, trilhaId: null } })
-  const comum = {
-    cursoId,
-    obrigatorio: input.mandatory,
-    prazo: input.dueDate ?? null,
-    atribuidoPorId: autorId,
-  }
+  const agora = new Date()
+  const dias = input.mandatory ? (input.dueBusinessDays ?? null) : null
+  const linhas = [
+    ...[...new Set(input.audience.userIds)].map((usuarioId) => ({ alvo: 'usuario', usuarioId })),
+    ...[...new Set(input.audience.sectorIds)].map((setorId) => ({ alvo: 'setor', setorId })),
+    ...[...new Set(input.audience.classIds)].map((classeId) => ({ alvo: 'classe', classeId })),
+  ]
+  if (linhas.length === 0) return
   await tx.atribuicao.createMany({
-    data: [
-      ...[...new Set(input.audience.userIds)].map((usuarioId) => ({ ...comum, alvo: 'usuario', usuarioId })),
-      ...[...new Set(input.audience.sectorIds)].map((setorId) => ({ ...comum, alvo: 'setor', setorId })),
-      ...[...new Set(input.audience.classIds)].map((classeId) => ({ ...comum, alvo: 'classe', classeId })),
-    ],
+    data: linhas.map((alvo) => {
+      const criadoEm = inicioPorAlvo.get(chaveDestino(alvo)) ?? agora
+      return {
+        ...alvo,
+        cursoId,
+        obrigatorio: input.mandatory,
+        prazoDiasUteis: dias,
+        prazo: dias ? prazoEmDiasUteis(criadoEm, dias) : null,
+        atribuidoPorId: autorId,
+        criadoEm,
+      }
+    }),
   })
 }
 
@@ -335,6 +373,63 @@ router.get(
   }),
 )
 
+const leituraUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: TAMANHO_MAXIMO_MB * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    cb(null, EXTENSOES_DOCUMENTO.includes(path.extname(file.originalname).toLowerCase()))
+  },
+})
+
+router.get(
+  '/medidas/video',
+  asyncHandler(async (req, res) => {
+    const url = typeof req.query.url === 'string' ? req.query.url : ''
+    if (!lerVideo(url)) {
+      res.status(400).json({ error: 'Informe um link do YouTube, Vimeo ou Loom.' })
+      return
+    }
+    res.json({ seconds: await segundosDoVideo(url) })
+  }),
+)
+
+router.get(
+  '/medidas/documento/:docId',
+  asyncHandler(async (req, res) => {
+    const documento = await prisma.cursoDocumento.findUnique({ where: { id: req.params.docId }, select: { id: true } })
+    if (!documento) {
+      res.status(404).json({ error: 'Documento não encontrado.' })
+      return
+    }
+    res.json({ seconds: await segundosDeDocumentoSalvo(documento.id) })
+  }),
+)
+
+router.post(
+  '/medidas/leitura',
+  (req, res, next) => {
+    leituraUpload.single('file')(req, res, (error: unknown) => {
+      if (error instanceof multer.MulterError) {
+        res.status(400).json({
+          error: error.code === 'LIMIT_FILE_SIZE' ? `Cada arquivo pode ter até ${TAMANHO_MAXIMO_MB} MB.` : 'Falha no envio do arquivo.',
+        })
+        return
+      }
+      if (error) return next(error)
+      next()
+    })
+  },
+  asyncHandler(async (req, res) => {
+    const arquivo = req.file
+    if (!arquivo) {
+      res.status(400).json({ error: 'Envie um PDF, Word ou Excel.' })
+      return
+    }
+    const nome = Buffer.from(arquivo.originalname, 'latin1').toString('utf8')
+    res.json({ seconds: await segundosDeLeitura(nome, arquivo.buffer) })
+  }),
+)
+
 router.get(
   '/:id',
   asyncHandler(async (req, res) => {
@@ -378,7 +473,13 @@ async function salvarCurso(req: Request, res: Response, cursoId: string | null) 
       return { curso: salvo, ...etapas }
     })
     removerArquivos(arquivosRemovidos)
-    res.status(cursoId ? 200 : 201).json({ course: toCursoAdmin(curso), stageIds: ids })
+    try {
+      await atualizarCargaHoraria(curso.id)
+    } catch (error) {
+      console.error('[carga] Não foi possível recalcular a carga horária.', error)
+    }
+    const atualizado = await prisma.curso.findUniqueOrThrow({ where: { id: curso.id }, include: cursoInclude })
+    res.status(cursoId ? 200 : 201).json({ course: toCursoAdmin(atualizado), stageIds: ids })
     const depois = await destinatariosDoCurso(curso.id)
     avisarNovosDestinatarios(novos(antes, depois).map((usuarioId) => ({ cursoId: curso.id, usuarioId })))
   } catch (error) {
@@ -398,6 +499,39 @@ router.post(
 router.put(
   '/:id',
   asyncHandler((req, res) => salvarCurso(req, res, req.params.id)),
+)
+
+router.patch(
+  '/:id/destinacao',
+  asyncHandler(async (req, res) => {
+    const parsed = destinacaoSchema.safeParse(req.body)
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos.' })
+      return
+    }
+    const cursoId = req.params.id
+    const existe = await prisma.curso.findUnique({ where: { id: cursoId }, select: { id: true } })
+    if (!existe) {
+      res.status(404).json({ error: 'Curso não encontrado.' })
+      return
+    }
+    const input = { ...parsed.data, dueBusinessDays: parsed.data.mandatory ? (parsed.data.dueBusinessDays ?? null) : null }
+    const antes = await destinatariosDoCurso(cursoId)
+    try {
+      const curso = await prisma.$transaction(async (tx) => {
+        await salvarAtribuicoes(tx, cursoId, input, req.user!.sub)
+        return tx.curso.findUniqueOrThrow({ where: { id: cursoId }, include: cursoInclude })
+      })
+      res.json({ course: toCursoAdmin(curso) })
+      avisarNovosDestinatarios(novos(antes, await destinatariosDoCurso(cursoId)).map((usuarioId) => ({ cursoId, usuarioId })))
+    } catch (error) {
+      if (naoEncontrado(error)) {
+        res.status(400).json({ error: 'Colaborador, setor ou classe não encontrado.' })
+        return
+      }
+      throw error
+    }
+  }),
 )
 
 router.delete(
@@ -534,6 +668,11 @@ router.post(
         ordem: ordem++,
       })),
     })
+    try {
+      await atualizarCargaHoraria(cursoId)
+    } catch (error) {
+      console.error('[carga] Não foi possível recalcular a carga horária.', error)
+    }
     const curso = await prisma.curso.findUniqueOrThrow({ where: { id: cursoId }, include: cursoInclude })
     res.status(201).json({ course: toCursoAdmin(curso) })
   }),
@@ -549,6 +688,11 @@ router.delete(
     }
     await prisma.cursoDocumento.delete({ where: { id: documento.id } })
     removerArquivos([documento.arquivo])
+    try {
+      await atualizarCargaHoraria(req.params.id)
+    } catch (error) {
+      console.error('[carga] Não foi possível recalcular a carga horária.', error)
+    }
     const curso = await prisma.curso.findUniqueOrThrow({ where: { id: req.params.id }, include: cursoInclude })
     res.json({ course: toCursoAdmin(curso) })
   }),

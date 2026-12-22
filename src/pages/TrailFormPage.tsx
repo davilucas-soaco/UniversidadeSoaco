@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, BadgeCheck, CalendarClock, Eye, FileText, ListOrdered, RefreshCw, Type } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { BadgeCheck, Eye, FileText, ListOrdered, RefreshCw, Type } from 'lucide-react'
 import { AudiencePicker } from '@/components/admin/AudiencePicker'
+import { BusinessDaysField } from '@/components/admin/BusinessDaysField'
 import { TrailCoursesEditor } from '@/components/admin/TrailCoursesEditor'
 import { CertificateModal } from '@/components/certificates/CertificateModal'
 import { profileFieldClass } from '@/components/profile/fields'
+import { BackButton } from '@/components/ui/BackButton'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Spinner } from '@/components/ui/Spinner'
@@ -25,7 +27,7 @@ type FormState = {
   courseIds: string[]
   audience: AudienceSelection
   mandatory: boolean
-  dueDate: string
+  dueBusinessDays: string
 }
 
 const emptyForm: FormState = {
@@ -36,7 +38,7 @@ const emptyForm: FormState = {
   courseIds: [],
   audience: { userIds: [], sectorIds: [], classIds: [] },
   mandatory: false,
-  dueDate: '',
+  dueBusinessDays: '',
 }
 
 function formFromTrail(trail: AdminTrail): FormState {
@@ -52,7 +54,7 @@ function formFromTrail(trail: AdminTrail): FormState {
       classIds: trail.audience.classes.map((item) => item.id),
     },
     mandatory: trail.mandatory,
-    dueDate: trail.dueDate ?? '',
+    dueBusinessDays: trail.dueBusinessDays ? String(trail.dueBusinessDays) : '',
   }
 }
 
@@ -110,7 +112,10 @@ export function TrailFormPage() {
     event.preventDefault()
     if (form.title.trim().length < 2) return showToast('Informe o nome da trilha.')
     if (form.courseIds.length < 2) return showToast('Vincule pelo menos dois cursos à trilha.')
-    if (form.mandatory && !form.dueDate) return showToast('Defina o prazo da trilha obrigatória.')
+    const dueBusinessDays = Number(form.dueBusinessDays)
+    if (form.mandatory && (!Number.isInteger(dueBusinessDays) || dueBusinessDays < 1)) {
+      return showToast('Defina o prazo da trilha obrigatória em dias úteis.')
+    }
 
     const input = {
       title: form.title.trim(),
@@ -120,7 +125,7 @@ export function TrailFormPage() {
       courseIds: form.courseIds,
       audience: form.audience,
       mandatory: form.mandatory,
-      dueDate: form.mandatory ? form.dueDate : null,
+      dueBusinessDays: form.mandatory ? Number(form.dueBusinessDays) : null,
     }
 
     setSaving(true)
@@ -157,12 +162,7 @@ export function TrailFormPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col pb-12">
-      <Link
-        to="/admin/conteudos?aba=trilhas"
-        className="mb-6 inline-flex w-fit items-center gap-1.5 text-sm text-muted transition hover:text-ink"
-      >
-        <ArrowLeft size={16} /> Gestão de conteúdos
-      </Link>
+      <BackButton fallback="/admin/conteudos?aba=trilhas" className="mb-6" />
 
       <div className="mb-8">
         <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
@@ -253,20 +253,13 @@ export function TrailFormPage() {
                 <Switch checked={form.mandatory} onChange={(value) => update('mandatory', value)} label="Trilha obrigatória" />
                 <div>
                   <p className="text-sm font-medium text-ink">Trilha obrigatória</p>
-                  <p className="text-xs text-muted">Os cursos da trilha entram nos obrigatórios e em Prazos.</p>
+                  <p className="text-xs text-muted">
+                    O colaborador tem esses dias úteis para concluir a trilha. Fins de semana não contam. Depois do prazo, o acesso é bloqueado.
+                  </p>
                 </div>
               </div>
               {form.mandatory ? (
-                <label className="flex items-center gap-2">
-                  <CalendarClock size={15} className="text-muted" />
-                  <span className="text-xs font-semibold text-ink">Prazo</span>
-                  <input
-                    type="date"
-                    value={form.dueDate}
-                    onChange={(event) => update('dueDate', event.target.value)}
-                    className={cn(profileFieldClass, 'w-44')}
-                  />
-                </label>
+                <BusinessDaysField value={form.dueBusinessDays} onChange={(value) => update('dueBusinessDays', value)} />
               ) : null}
             </div>
           </div>

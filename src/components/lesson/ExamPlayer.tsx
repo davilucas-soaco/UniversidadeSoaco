@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Award, Check, ClipboardCheck, RotateCcw, Send, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight, Check, Maximize, Minimize, RotateCcw, Send, Timer, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { useFeedback } from '@/context/FeedbackContext'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { formatClock } from '@/lib/format'
 import type { Course, ExamAttemptSummary, ExamSubmitResult, LearnerExam } from '@/types'
 
 type Phase = 'intro' | 'answering' | 'result'
@@ -28,11 +29,49 @@ export function ExamPlayer({
   onSubmitted: (course: Course, result: ExamSubmitResult) => void
 }) {
   const { showToast } = useFeedback()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
   const [phase, setPhase] = useState<Phase>('intro')
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [index, setIndex] = useState(0)
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState<ExamSubmitResult | null>(null)
+  const [elapsedSec, setElapsedSec] = useState(0)
+  const startedAtRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (phase !== 'answering') return
+    const origin = startedAtRef.current ?? Date.now()
+    startedAtRef.current = origin
+    const tick = () => setElapsedSec(Math.floor((Date.now() - origin) / 1000))
+    tick()
+    const id = window.setInterval(tick, 1000)
+    return () => window.clearInterval(id)
+  }, [phase])
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === rootRef.current)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  useEffect(() => {
+    if (phase === 'answering') return
+    if (document.fullscreenElement === rootRef.current) void document.exitFullscreen()
+  }, [phase])
+
+  const enterFullscreen = () => {
+    const node = rootRef.current
+    if (!node || document.fullscreenElement === node) return
+    void node.requestFullscreen().catch(() => {
+      showToast('Não foi possível abrir a prova em tela cheia.')
+    })
+  }
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement === rootRef.current) void document.exitFullscreen()
+    else enterFullscreen()
+  }
 
   const total = exam.questions.length
   const question = exam.questions[index]
@@ -43,7 +82,10 @@ export function ExamPlayer({
     setAnswers({})
     setIndex(0)
     setResult(null)
+    startedAtRef.current = Date.now()
+    setElapsedSec(0)
     setPhase('answering')
+    enterFullscreen()
   }
 
   const submit = async () => {
@@ -69,65 +111,69 @@ export function ExamPlayer({
     }
   }
 
-  if (phase === 'intro') {
-    return (
-      <div className="flex min-h-[420px] w-full flex-col items-center justify-center gap-5 bg-canvas px-6 py-10 text-center">
-        <span
-          className={cn(
-            'flex h-16 w-16 items-center justify-center rounded-2xl shadow-lg',
-            done ? 'bg-success text-white' : 'bg-accent text-accent-ink',
-          )}
-        >
-          {done ? <Award size={30} /> : <ClipboardCheck size={30} />}
-        </span>
-        <div className="max-w-lg">
-          <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">Prova</p>
-          <h2 className="mt-1 font-display text-2xl font-bold text-ink">{exam.title}</h2>
-          {exam.description ? <p className="mt-2 text-sm leading-relaxed text-muted">{exam.description}</p> : null}
-        </div>
-        <div className="flex flex-wrap justify-center gap-2 text-xs">
-          <span className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-ink">
-            {total} {total === 1 ? 'pergunta' : 'perguntas'}
-          </span>
-          <span className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-ink">
-            Aprovação com {exam.passingScore}%
-          </span>
-          {summary ? (
-            <span
-              className={cn(
-                'rounded-full border px-3 py-1.5 font-semibold',
-                summary.approved ? 'border-success/40 bg-success/10 text-success' : 'border-amber-500/40 bg-amber-500/10 text-amber-500',
-              )}
-            >
-              Melhor nota: {summary.bestScore}% · {summary.attempts} {summary.attempts === 1 ? 'tentativa' : 'tentativas'}
-            </span>
-          ) : null}
-        </div>
-        {done ? (
-          <p className="text-sm font-medium text-success">Você já foi aprovado nesta prova. A etapa está concluída.</p>
+  const shell = (children: ReactNode) => (
+    <div
+      ref={rootRef}
+      className="relative w-full bg-canvas [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-canvas [&:-webkit-full-screen]:h-screen [&:-webkit-full-screen]:w-screen [&:-webkit-full-screen]:overflow-y-auto [&:-webkit-full-screen]:bg-canvas"
+    >
+      <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+        {phase === 'answering' ? (
+          <div
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-elevated px-2.5 font-display text-sm text-ink tabular-nums"
+            aria-live="polite"
+            aria-label={`Tempo da prova ${formatClock(elapsedSec)}`}
+          >
+            <Timer size={15} className="text-muted" />
+            {formatClock(elapsedSec)}
+          </div>
         ) : null}
-        <Button size="lg" icon={done ? <RotateCcw size={16} /> : <ArrowRight size={16} />} onClick={start} variant={done ? 'secondary' : 'primary'}>
-          {done ? 'Refazer a prova' : summary ? 'Tentar novamente' : 'Começar a prova'}
-        </Button>
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+          aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+          aria-pressed={fullscreen}
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-elevated text-muted transition-colors hover:text-ink"
+        >
+          {fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
+        </button>
       </div>
+      {children}
+    </div>
+  )
+
+  if (phase === 'intro') {
+    return shell(
+      <div className={cn('flex min-h-[280px] w-full flex-col items-center justify-center bg-canvas px-8 py-12 text-center', fullscreen && 'min-h-screen')}>
+        <p className="text-sm text-muted">
+          {total} {total === 1 ? 'pergunta' : 'perguntas'} · aprovação com {exam.passingScore}%
+          {summary
+            ? ` · melhor nota ${summary.bestScore}% · ${summary.attempts} ${summary.attempts === 1 ? 'tentativa' : 'tentativas'}`
+            : ''}
+        </p>
+        {exam.description ? <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">{exam.description}</p> : null}
+        <p className="mt-3 max-w-md text-sm text-ink">
+          {done ? 'Aprovado. A etapa está concluída.' : 'Responda todas as perguntas para concluir a etapa.'}
+        </p>
+        <div className="mt-6">
+          <Button
+            icon={done ? <RotateCcw size={16} /> : <ArrowRight size={16} />}
+            onClick={start}
+            variant={done ? 'secondary' : 'primary'}
+          >
+            {done ? 'Refazer a prova' : summary ? 'Tentar novamente' : 'Começar a prova'}
+          </Button>
+        </div>
+      </div>,
     )
   }
 
   if (phase === 'result' && result) {
-    return (
-      <div className="flex w-full flex-col gap-6 bg-canvas px-6 py-8">
+    return shell(
+      <div className={cn('flex w-full flex-col gap-6 bg-canvas px-6 py-8', fullscreen && 'min-h-screen')}>
         <div className="flex flex-col items-center gap-3 text-center">
-          <div
-            className={cn(
-              'flex h-24 w-24 flex-col items-center justify-center rounded-full border-4',
-              result.approved ? 'border-success text-success' : 'border-amber-500 text-amber-500',
-            )}
-          >
-            <span className="font-display text-3xl font-extrabold">{result.score}%</span>
-          </div>
-          <h2 className="font-display text-2xl font-bold text-ink">
-            {result.approved ? 'Parabéns, você foi aprovado!' : 'Não foi dessa vez'}
-          </h2>
+          <p className="font-display text-3xl text-ink">{result.score}%</p>
+          <h2 className="font-display text-xl text-ink">{result.approved ? 'Aprovado.' : 'Ainda não aprovado.'}</h2>
           <p className="max-w-md text-sm text-muted">
             Você acertou {result.correct} de {result.total} {result.total === 1 ? 'pergunta' : 'perguntas'}.{' '}
             {result.approved
@@ -146,7 +192,7 @@ export function ExamPlayer({
         </div>
 
         <div className="flex flex-col gap-2">
-          <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">Revisão</p>
+          <p className="text-sm text-ink">Revisão</p>
           {exam.questions.map((item, position) => {
             const review = result.review.find((entry) => entry.questionId === item.id)
             const chosen = item.options.find((option) => option.id === review?.selectedOptionId)
@@ -172,58 +218,65 @@ export function ExamPlayer({
             )
           })}
         </div>
-      </div>
+      </div>,
     )
   }
 
-  return (
-    <div className="flex min-h-[420px] w-full flex-col gap-5 bg-canvas px-6 py-6">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between font-display text-xs">
-          <span className="font-semibold text-ink">
-            Pergunta {index + 1} de {total}
-          </span>
-          <span className="text-muted">
-            {answered} de {total} {answered === 1 ? 'respondida' : 'respondidas'}
-          </span>
-        </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill">
-          <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(answered / total) * 100}%` }} />
+  return shell(
+    <div
+      className={cn(
+        'flex w-full flex-col bg-surface [background-image:radial-gradient(ellipse_72%_48%_at_50%_18%,var(--soaco-elevated),transparent_72%)]',
+        fullscreen ? 'min-h-screen' : 'min-h-[640px]',
+      )}
+    >
+      <div className="mx-auto w-full max-w-2xl px-6 pt-8">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between pr-12 font-display text-xs">
+            <span className="font-semibold text-ink">
+              Pergunta {index + 1} de {total}
+            </span>
+            <span className="text-muted">
+              {answered} de {total} {answered === 1 ? 'respondida' : 'respondidas'}
+            </span>
+          </div>
+          <div className="h-px w-full overflow-hidden bg-line">
+            <div className="h-full bg-ink/70 transition-all" style={{ width: `${(answered / total) * 100}%` }} />
+          </div>
+          <h3 className="font-display text-lg leading-snug font-semibold text-ink">{question.text}</h3>
         </div>
       </div>
 
-      <h3 className="font-display text-lg leading-snug font-semibold text-ink">{question.text}</h3>
-
-      <div role="radiogroup" aria-label={`Opções da pergunta ${index + 1}`} className="flex flex-col gap-2">
-        {question.options.map((option, optionIndex) => {
-          const selected = answers[question.id] === option.id
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => setAnswers((current) => ({ ...current, [question.id]: option.id }))}
-              className={cn(
-                'soaco-press flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition',
-                selected ? 'border-accent bg-accent/10 text-ink ring-2 ring-accent/20' : 'border-line bg-surface text-ink hover:border-accent/40',
-              )}
-            >
-              <span
-                className={cn(
-                  'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-display text-xs font-bold',
-                  selected ? 'bg-accent text-accent-ink' : 'bg-fill text-muted',
-                )}
-              >
-                {LETTERS[optionIndex]}
-              </span>
-              <span className="min-w-0 flex-1">{option.text}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="mt-auto flex flex-col gap-4 border-t border-line pt-4">
+      <div className="mx-auto w-full max-w-2xl px-6 pt-6 pb-8">
+        <div className="w-full rounded-2xl border border-line bg-elevated p-4 shadow-float">
+          <div role="radiogroup" aria-label={`Opções da pergunta ${index + 1}`} className="flex flex-col gap-2">
+            {question.options.map((option, optionIndex) => {
+              const selected = answers[question.id] === option.id
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setAnswers((current) => ({ ...current, [question.id]: option.id }))}
+                  className={cn(
+                    'soaco-press flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition',
+                    selected ? 'border-ink bg-canvas text-ink' : 'border-transparent bg-fill text-ink hover:border-line',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-display text-xs font-bold',
+                      selected ? 'bg-ink text-canvas' : 'bg-elevated text-muted',
+                    )}
+                  >
+                    {LETTERS[optionIndex]}
+                  </span>
+                  <span className="min-w-0 flex-1">{option.text}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="mt-4 flex flex-col gap-4 border-t border-line pt-4">
         <div className="flex flex-wrap justify-center gap-1.5" aria-label="Ir para a pergunta">
           {exam.questions.map((item, position) => (
             <button
@@ -235,9 +288,9 @@ export function ExamPlayer({
               className={cn(
                 'h-7 w-7 rounded-lg text-[11px] font-semibold transition',
                 position === index
-                  ? 'bg-accent text-accent-ink'
+                  ? 'bg-ink text-canvas'
                   : answers[item.id]
-                    ? 'bg-accent/15 text-accent'
+                    ? 'bg-fill text-ink'
                     : 'bg-fill text-muted hover:text-ink',
               )}
             >
@@ -264,6 +317,8 @@ export function ExamPlayer({
           )}
         </div>
       </div>
-    </div>
+        </div>
+      </div>
+    </div>,
   )
 }

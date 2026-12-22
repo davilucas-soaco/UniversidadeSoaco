@@ -31,6 +31,8 @@ type StagePipelineProps = {
   onAdd: () => void
   /** Nome de cada prova do banco, pelo id (rótulo das etapas de prova). */
   examTitles: Record<string, string>
+  /** Consulta: dá para abrir uma subetapa, sem arrastar, incluir ou reordenar. */
+  readOnly?: boolean
 }
 
 function contentLabel(stage: DraftStage, examTitles: Record<string, string>) {
@@ -92,7 +94,7 @@ function StageGlyph({ stage, size = 'md' }: { stage: DraftStage; size?: 'sm' | '
  * Pipeline das etapas do curso. Arrastar uma etapa sobre outra a torna subetapa dela;
  * soltar nos vãos entre as etapas muda a ordem (ou tira a subetapa do grupo).
  */
-export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMove, onAdd, examTitles }: StagePipelineProps) {
+export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMove, onAdd, examTitles, readOnly }: StagePipelineProps) {
   const [dragKey, setDragKey] = useState<string | null>(null)
   const [over, setOver] = useState<StageDropTarget | null>(null)
 
@@ -102,7 +104,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
   }
 
   const dragProps = (key: string) => ({
-    draggable: true,
+    draggable: !readOnly,
     onDragStart: (event: DragEvent) => {
       event.stopPropagation()
       event.dataTransfer.effectAllowed = 'move'
@@ -114,7 +116,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
 
   const dropProps = (target: StageDropTarget) => ({
     onDragOver: (event: DragEvent) => {
-      if (!dragKey || !canDrop(stages, dragKey, target)) return
+      if (readOnly || !dragKey || !canDrop(stages, dragKey, target)) return
       event.preventDefault()
       event.stopPropagation()
       event.dataTransfer.dropEffect = 'move'
@@ -125,7 +127,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
       setOver((current) => (isSameDropTarget(current, target) ? null : current))
     },
     onDrop: (event: DragEvent) => {
-      if (!dragKey || !canDrop(stages, dragKey, target)) return
+      if (readOnly || !dragKey || !canDrop(stages, dragKey, target)) return
       event.preventDefault()
       event.stopPropagation()
       onMove(dragKey, target)
@@ -167,7 +169,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
       <li
         {...dropProps(target)}
         aria-hidden
-        className={cn('flex items-center px-1 transition-all', receivable ? 'h-4' : 'h-1')}
+        className={cn('flex items-center overflow-hidden px-1 transition-all', receivable ? 'h-3' : 'h-0')}
       >
         {isOver(target) ? <span className="h-1 w-full rounded-full bg-accent" /> : null}
       </li>
@@ -190,7 +192,8 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
                 {...dragProps(stage.key)}
                 {...dropProps(into)}
                 className={cn(
-                  'relative w-60 shrink-0 cursor-grab rounded-2xl border bg-elevated shadow-sm transition active:cursor-grabbing',
+                  'relative w-72 shrink-0 rounded-2xl border bg-elevated shadow-sm transition',
+                  readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
                   selected ? 'border-accent ring-2 ring-accent/30' : 'border-line hover:border-accent/40',
                   dragKey === stage.key && 'opacity-40',
                   intoActive && 'border-dashed border-accent ring-4 ring-accent/20',
@@ -200,7 +203,10 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
                   type="button"
                   onClick={() => onSelect(stage.key)}
                   aria-pressed={selected}
-                  className="flex w-full flex-col gap-2.5 rounded-2xl p-3 text-left focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+                  className={cn(
+                    'flex w-full flex-col gap-2.5 p-3 text-left focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none',
+                    group ? 'rounded-t-2xl' : 'rounded-2xl',
+                  )}
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 font-display text-[10px] font-semibold tracking-widest text-muted uppercase">
@@ -209,35 +215,41 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
                     </span>
                     <StatusBadge ready={group ? groupReady(stage) : !stageIssue(stage)} />
                   </span>
-                  <span className="flex items-center gap-2.5">
-                    <StageGlyph stage={stage} />
-                    <span className="min-w-0 flex-1">
-                      <span className={cn('block truncate font-display text-sm font-semibold', stage.title.trim() ? 'text-ink' : 'text-muted italic')}>
-                        {stage.title.trim() || 'Etapa sem nome'}
-                      </span>
-                      <span className="block truncate text-[11px] text-muted">{contentLabel(stage, examTitles)}</span>
+                  {group ? (
+                    <span className={cn('block truncate font-display text-sm font-semibold', stage.title.trim() ? 'text-ink' : 'text-muted italic')}>
+                      {stage.title.trim() || 'Etapa sem nome'}
                     </span>
-                  </span>
+                  ) : (
+                    <span className="flex items-center gap-2.5">
+                      <StageGlyph stage={stage} />
+                      <span className="min-w-0 flex-1">
+                        <span className={cn('block truncate font-display text-sm font-semibold', stage.title.trim() ? 'text-ink' : 'text-muted italic')}>
+                          {stage.title.trim() || 'Etapa sem nome'}
+                        </span>
+                        <span className="block truncate text-[11px] text-muted">{contentLabel(stage, examTitles)}</span>
+                      </span>
+                    </span>
+                  )}
                 </button>
 
                 {group ? (
-                  <ul className="flex flex-col border-t border-line px-2 py-1.5">
+                  <ul className="flex flex-col gap-1.5 border-t border-line px-2 py-2">
                     {stage.children.map((child, childIndex) => (
                       <Fragment key={child.key}>
                         {childGap(stage.key, child.key)}
                         <li
                           {...dragProps(child.key)}
-                          className={cn('cursor-grab active:cursor-grabbing', dragKey === child.key && 'opacity-40')}
+                          className={cn(readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing', dragKey === child.key && 'opacity-40')}
                         >
                           <button
                             type="button"
                             onClick={() => onSelect(child.key)}
                             aria-pressed={selectedKey === child.key}
                             className={cn(
-                              'flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition',
+                              'flex w-full items-center gap-2 rounded-lg border px-2 py-2 text-left transition',
                               selectedKey === child.key
                                 ? 'border-accent/60 bg-accent/10'
-                                : 'border-transparent hover:bg-fill',
+                                : 'border-line bg-surface hover:border-accent/40',
                             )}
                           >
                             <StageGlyph stage={child} size="sm" />
@@ -270,19 +282,23 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
         })}
 
         {connector(null, stages.length)}
-        <button
-          type="button"
-          onClick={onAdd}
-          className="soaco-press flex h-[94px] w-40 shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line text-muted transition hover:border-accent/60 hover:text-accent"
-        >
-          <Plus size={18} />
-          <span className="font-display text-xs font-semibold">Nova etapa</span>
-        </button>
+        {readOnly ? null : (
+          <button
+            type="button"
+            onClick={onAdd}
+            className="soaco-press flex h-[94px] w-40 shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line text-muted transition hover:border-accent/60 hover:text-accent"
+          >
+            <Plus size={18} />
+            <span className="font-display text-xs font-semibold">Nova etapa</span>
+          </button>
+        )}
       </div>
 
-      <p className="px-6 text-[11px] text-muted">
-        Arraste uma etapa sobre outra para torná-la subetapa. Solte entre as etapas para mudar a ordem.
-      </p>
+      {readOnly ? null : (
+        <p className="px-6 text-[11px] text-muted">
+          Arraste uma etapa sobre outra para torná-la subetapa. Solte entre as etapas para mudar a ordem.
+        </p>
+      )}
     </div>
   )
 }
