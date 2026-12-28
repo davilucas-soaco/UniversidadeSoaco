@@ -41,21 +41,20 @@ export type TrilhaDoUsuario = {
   courses: CursoDaTrilha[]
 }
 
-type Usuario = { setorId: number | null; classes: { classeId: number }[] }
+type Usuario = { classes: { classeId: number }[] }
 
 async function carregarUsuario(usuarioId: string): Promise<Usuario | null> {
   return prisma.usuario.findFirst({
     where: { id: usuarioId, ativo: true },
-    select: { setorId: true, classes: { select: { classeId: true } } },
+    select: { classes: { select: { classeId: true } } },
   })
 }
 
-/** Alvos (usuário, setor, classes) que alcançam o colaborador. */
+/** Alvos (usuário e classes) que alcançam o colaborador. */
 function alvosDoUsuario(usuarioId: string, usuario: Usuario) {
   const classeIds = usuario.classes.map((item) => item.classeId)
   return [
     { alvo: 'usuario', usuarioId },
-    ...(usuario.setorId != null ? [{ alvo: 'setor', setorId: usuario.setorId }] : []),
     ...(classeIds.length > 0 ? [{ alvo: 'classe', classeId: { in: classeIds } }] : []),
   ]
 }

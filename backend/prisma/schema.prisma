@@ -198,7 +198,7 @@ model TrilhaCurso {
   @@map("trilha_curso")
 }
 
-/// Público da trilha (mesmos alvos da Atribuicao: usuario | setor | classe).
+/// Público da trilha (mesmos alvos da Atribuicao: usuario | classe).
 model TrilhaAlvo {
   id        String  @id @default(cuid())
   trilhaId  String  @map("trilha_id")
@@ -407,7 +407,6 @@ model Aula {
 
 /// Um curso chega ao colaborador por um destes alvos:
 ///   alvo = usuario → usuarioId preenchido
-///   alvo = setor   → setorId preenchido (todos do setor)
 ///   alvo = classe  → classeId preenchido (todos os membros da classe)
 /// prazo: data limite (yyyy-mm-dd), usada principalmente nos obrigatórios.
 model Atribuicao {

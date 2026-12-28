@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Eye, Layers, ListOrdered, Pencil, Plus, RefreshCw, Trash2, UsersRound } from 'lucide-react'
+import { Eye, Layers, ListOrdered, Plus, RefreshCw, Settings, Trash2, UsersRound } from 'lucide-react'
 import { AssignAudienceDialog } from '@/components/admin/AssignAudienceDialog'
-import { AudienceDestinationsCell, AudienceDestinationsModal } from '@/components/admin/AudienceDestinations'
 import { AdminTrailsPanel } from '@/components/admin/AdminTrailsPanel'
 import { ResolvableCourseCover } from '@/components/content/CourseCover'
 import { PillTabs } from '@/components/ui/PillTabs'
@@ -15,20 +14,11 @@ import { Spinner } from '@/components/ui/Spinner'
 import { useCatalog } from '@/context/CatalogContext'
 import { useFeedback } from '@/context/FeedbackContext'
 import { courseAdminApi } from '@/lib/adminApi'
-import { AUDIENCE_NOT_ASSIGNED, audienceDestinations, audienceFilterValues } from '@/lib/audience'
 import { documentKindLabel } from '@/lib/documents'
 import { formatDate, formatMinutes, formatNumber } from '@/lib/format'
 import { studentPreviewPath } from '@/lib/studentPreview'
 import { videoProviderLabel } from '@/lib/videoEmbed'
 import type { AdminCourse } from '@/types'
-
-function courseDestinations(course: AdminCourse) {
-  return audienceDestinations(course.audience, course.trails)
-}
-
-function audienceValues(course: AdminCourse) {
-  return audienceFilterValues(courseDestinations(course))
-}
 
 function courseUnits(course: AdminCourse) {
   return course.stages.flatMap((stage) => (stage.children.length > 0 ? stage.children : [stage]))
@@ -72,7 +62,6 @@ export function AdminContentsPage() {
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<AdminCourse | null>(null)
   const [assigning, setAssigning] = useState<AdminCourse | null>(null)
-  const [viewingAudience, setViewingAudience] = useState<AdminCourse | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -162,20 +151,6 @@ export function AdminContentsPage() {
           ),
       },
       {
-        key: 'audience',
-        header: 'Destinado a',
-        filterValues: audienceValues,
-        emptyValues: [AUDIENCE_NOT_ASSIGNED],
-        className: 'w-px whitespace-nowrap',
-        render: (course) => (
-          <AudienceDestinationsCell
-            destinations={courseDestinations(course)}
-            itemTitle={course.title}
-            onView={() => setViewingAudience(course)}
-          />
-        ),
-      },
-      {
         key: 'mandatory',
         header: 'Obrigatório',
         filterValues: (course) => [
@@ -241,12 +216,12 @@ export function AdminContentsPage() {
             </button>
             <button
               type="button"
-              title="Editar"
-              aria-label={`Editar ${course.title}`}
+              title="Ver configurações do curso"
+              aria-label={`Ver configurações do curso ${course.title}`}
               onClick={() => navigate(`/admin/conteudos/${course.id}/editar`)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
             >
-              <Pencil size={16} />
+              <Settings size={16} />
             </button>
             <button
               type="button"
@@ -270,7 +245,7 @@ export function AdminContentsPage() {
         ),
       },
     ],
-    [navigate, setAssigning, setViewingAudience],
+    [navigate, setAssigning],
   )
 
   return (
@@ -356,14 +331,6 @@ export function AdminContentsPage() {
         </p>
       </ConfirmDialog>
 
-      <AudienceDestinationsModal
-        open={Boolean(viewingAudience)}
-        title={viewingAudience?.title ?? ''}
-        kind="course"
-        destinations={viewingAudience ? courseDestinations(viewingAudience) : []}
-        onClose={() => setViewingAudience(null)}
-      />
-
       <AssignAudienceDialog
         target={
           assigning
@@ -373,7 +340,6 @@ export function AdminContentsPage() {
                 title: assigning.title,
                 audience: {
                   userIds: assigning.audience.users.map((item) => item.id),
-                  sectorIds: assigning.audience.sectors.map((item) => item.id),
                   classIds: assigning.audience.classes.map((item) => item.id),
                 },
                 mandatory: assigning.mandatory,

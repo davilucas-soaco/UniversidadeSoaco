@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BadgeCheck, Eye, ListOrdered, Pencil, Plus, RefreshCw, Route, Trash2, UsersRound } from 'lucide-react'
+import { BadgeCheck, Eye, ListOrdered, Plus, RefreshCw, Route, Settings, Trash2, UsersRound } from 'lucide-react'
 import { AssignAudienceDialog } from '@/components/admin/AssignAudienceDialog'
-import { AudienceDestinationsCell, AudienceDestinationsModal } from '@/components/admin/AudienceDestinations'
 import { CourseCover } from '@/components/content/CourseCover'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -13,18 +12,9 @@ import { Spinner } from '@/components/ui/Spinner'
 import { useCatalog } from '@/context/CatalogContext'
 import { useFeedback } from '@/context/FeedbackContext'
 import { trailAdminApi } from '@/lib/adminApi'
-import { AUDIENCE_NOT_ASSIGNED, audienceDestinations, audienceFilterValues } from '@/lib/audience'
 import { formatDate, formatMinutes } from '@/lib/format'
 import { studentPreviewPath } from '@/lib/studentPreview'
 import type { AdminTrail } from '@/types'
-
-function trailDestinations(trail: AdminTrail) {
-  return audienceDestinations(trail.audience)
-}
-
-function audienceValues(trail: AdminTrail) {
-  return audienceFilterValues(trailDestinations(trail))
-}
 
 function hoursLabel(hours: number) {
   return Number.isInteger(hours) ? `${hours}h` : formatMinutes(Math.round(hours * 60))
@@ -43,7 +33,6 @@ export function AdminTrailsPanel() {
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<AdminTrail | null>(null)
   const [assigning, setAssigning] = useState<AdminTrail | null>(null)
-  const [viewingAudience, setViewingAudience] = useState<AdminTrail | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -144,20 +133,6 @@ export function AdminTrailsPanel() {
           ),
       },
       {
-        key: 'audience',
-        header: 'Destinado a',
-        filterValues: audienceValues,
-        emptyValues: [AUDIENCE_NOT_ASSIGNED],
-        className: 'w-px whitespace-nowrap',
-        render: (trail) => (
-          <AudienceDestinationsCell
-            destinations={trailDestinations(trail)}
-            itemTitle={trail.title}
-            onView={() => setViewingAudience(trail)}
-          />
-        ),
-      },
-      {
         key: 'duration',
         header: 'Carga',
         filterValues: (trail) => [hoursLabel(trail.durationHours)],
@@ -194,12 +169,12 @@ export function AdminTrailsPanel() {
             </button>
             <button
               type="button"
-              title="Editar"
-              aria-label={`Editar ${trail.title}`}
+              title="Ver configurações da trilha"
+              aria-label={`Ver configurações da trilha ${trail.title}`}
               onClick={() => navigate(`/admin/trilhas/${trail.id}/editar`)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
             >
-              <Pencil size={16} />
+              <Settings size={16} />
             </button>
             <button
               type="button"
@@ -223,7 +198,7 @@ export function AdminTrailsPanel() {
         ),
       },
     ],
-    [navigate, setAssigning, setViewingAudience],
+    [navigate, setAssigning],
   )
 
   return (
@@ -284,14 +259,6 @@ export function AdminTrailsPanel() {
         </p>
       </ConfirmDialog>
 
-      <AudienceDestinationsModal
-        open={Boolean(viewingAudience)}
-        title={viewingAudience?.title ?? ''}
-        kind="trail"
-        destinations={viewingAudience ? trailDestinations(viewingAudience) : []}
-        onClose={() => setViewingAudience(null)}
-      />
-
       <AssignAudienceDialog
         target={
           assigning
@@ -301,7 +268,6 @@ export function AdminTrailsPanel() {
                 title: assigning.title,
                 audience: {
                   userIds: assigning.audience.users.map((item) => item.id),
-                  sectorIds: assigning.audience.sectors.map((item) => item.id),
                   classIds: assigning.audience.classes.map((item) => item.id),
                 },
                 mandatory: assigning.mandatory,

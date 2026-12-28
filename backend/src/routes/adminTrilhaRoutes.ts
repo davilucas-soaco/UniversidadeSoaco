@@ -18,7 +18,6 @@ const trilhaSchema = z
     courseIds: z.array(z.string().min(1)).min(2, 'Vincule pelo menos dois cursos à trilha.').max(50),
     audience: z.object({
       userIds: z.array(z.string()).max(2000).default([]),
-      sectorIds: z.array(z.number().int().positive()).max(200).default([]),
       classIds: z.array(z.number().int().positive()).max(200).default([]),
     }),
     mandatory: z.boolean().default(false),
@@ -27,9 +26,6 @@ const trilhaSchema = z
   .superRefine((valor, ctx) => {
     if (valor.mandatory && !valor.dueBusinessDays) {
       ctx.addIssue({ code: 'custom', path: ['dueBusinessDays'], message: 'Defina o prazo da trilha obrigatória em dias úteis.' })
-    }
-    if (valor.audience.sectorIds.length > 0 && valor.audience.classIds.length > 0) {
-      ctx.addIssue({ code: 'custom', path: ['audience'], message: 'Destine a trilha a setores ou a classes, não aos dois.' })
     }
     if (new Set(valor.courseIds).size !== valor.courseIds.length) {
       ctx.addIssue({ code: 'custom', path: ['courseIds'], message: 'Um curso aparece duas vezes na trilha.' })
@@ -48,7 +44,6 @@ const trilhaInclude = {
   alvos: {
     include: {
       usuario: { select: { id: true, nome: true } },
-      setor: { select: { id: true, nome: true } },
       classe: { select: { id: true, nome: true } },
     },
   },
@@ -74,7 +69,6 @@ function toTrilhaAdmin(trilha: TrilhaAdmin) {
     durationHours: cursos.reduce((total, curso) => total + curso.durationHours, 0),
     audience: {
       users: trilha.alvos.flatMap((item) => (item.usuario ? [{ id: item.usuario.id, name: item.usuario.nome }] : [])),
-      sectors: trilha.alvos.flatMap((item) => (item.setor ? [{ id: item.setor.id, name: item.setor.nome }] : [])),
       classes: trilha.alvos.flatMap((item) => (item.classe ? [{ id: item.classe.id, name: item.classe.nome }] : [])),
     },
     mandatory: trilha.obrigatorio,
@@ -88,7 +82,6 @@ function toTrilhaAdmin(trilha: TrilhaAdmin) {
 function alvosDoInput(audience: TrilhaInput['audience']) {
   return [
     ...[...new Set(audience.userIds)].map((usuarioId) => ({ alvo: 'usuario', usuarioId })),
-    ...[...new Set(audience.sectorIds)].map((setorId) => ({ alvo: 'setor', setorId })),
     ...[...new Set(audience.classIds)].map((classeId) => ({ alvo: 'classe', classeId })),
   ]
 }
@@ -190,7 +183,7 @@ async function salvarTrilha(req: Request, res: Response, trilhaId: string | null
     avisarNovosDestinatariosTrilha(trilha.id, novos(antes, await destinatariosDaTrilha(trilha.id)))
   } catch (error) {
     if (naoEncontrado(error)) {
-      res.status(trilhaId ? 404 : 400).json({ error: 'Trilha, curso, colaborador, setor ou classe não encontrado.' })
+      res.status(trilhaId ? 404 : 400).json({ error: 'Trilha, curso, colaborador ou classe não encontrado.' })
       return
     }
     throw error
@@ -211,16 +204,12 @@ const destinacaoSchema = z
   .object({
     audience: z.object({
       userIds: z.array(z.string()).max(2000).default([]),
-      sectorIds: z.array(z.number().int().positive()).max(200).default([]),
       classIds: z.array(z.number().int().positive()).max(200).default([]),
     }),
     mandatory: z.boolean().default(false),
     dueBusinessDays: z.number().int().min(1, 'Informe pelo menos 1 dia útil.').max(365).nullable().optional(),
   })
   .superRefine((valor, ctx) => {
-    if (valor.audience.sectorIds.length > 0 && valor.audience.classIds.length > 0) {
-      ctx.addIssue({ code: 'custom', path: ['audience'], message: 'Destine a trilha a setores ou a classes, não aos dois.' })
-    }
     if (valor.mandatory && !valor.dueBusinessDays) {
       ctx.addIssue({ code: 'custom', path: ['dueBusinessDays'], message: 'Defina o prazo da trilha obrigatória em dias úteis.' })
     }
@@ -268,7 +257,7 @@ router.patch(
       avisarNovosDestinatariosTrilha(trilhaId, novos(antes, await destinatariosDaTrilha(trilhaId)))
     } catch (error) {
       if (naoEncontrado(error)) {
-        res.status(400).json({ error: 'Colaborador, setor ou classe não encontrado.' })
+        res.status(400).json({ error: 'Colaborador ou classe não encontrado.' })
         return
       }
       throw error

@@ -5,7 +5,13 @@ import { z } from 'zod'
 import { masterEmail } from '../config/ensureMaster.js'
 import { prisma } from '../config/prisma.js'
 import { enviarAvisoAcesso } from '../services/notificacaoAcesso.js'
-import { avisarNovosDestinatarios, cursosDoUsuario, novos } from '../services/notificacaoCursos.js'
+import {
+  avisarNovasTrilhasDoUsuario,
+  avisarNovosDestinatarios,
+  cursosDoUsuario,
+  novos,
+  trilhasDoUsuario,
+} from '../services/notificacaoCursos.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = Router()
@@ -132,8 +138,9 @@ router.post(
         console.error('[email] Aviso de acesso não enviado:', mensagem)
       }
       res.status(201).json({ user: toUsuarioAdmin(usuario), emailWarning })
-      const cursos = await cursosDoUsuario(usuario.id)
+      const [cursos, trilhas] = await Promise.all([cursosDoUsuario(usuario.id), trilhasDoUsuario(usuario.id)])
       avisarNovosDestinatarios([...cursos].map((cursoId) => ({ cursoId, usuarioId: usuario.id })))
+      avisarNovasTrilhasDoUsuario(usuario.id, [...trilhas])
     } catch (error) {
       if (nomeDuplicado(error)) {
         res.status(409).json({ error: 'Já existe um usuário com este e-mail.' })
@@ -174,7 +181,7 @@ router.patch(
       }
     }
 
-    const cursosAntes = await cursosDoUsuario(usuarioId)
+    const [cursosAntes, trilhasAntes] = await Promise.all([cursosDoUsuario(usuarioId), trilhasDoUsuario(usuarioId)])
     try {
       const usuario = await prisma.$transaction(async (tx) => {
         if (classIds) {
@@ -197,9 +204,10 @@ router.patch(
         })
       })
       res.json({ user: toUsuarioAdmin(usuario) })
-      // Mudou de setor/classe (ou foi reativado): avisa só dos cursos que passaram a chegar até ele.
-      const cursosDepois = await cursosDoUsuario(usuarioId)
+      // Mudou de classe (ou foi reativado): avisa só do conteúdo que passou a chegar até ele.
+      const [cursosDepois, trilhasDepois] = await Promise.all([cursosDoUsuario(usuarioId), trilhasDoUsuario(usuarioId)])
       avisarNovosDestinatarios(novos(cursosAntes, cursosDepois).map((cursoId) => ({ cursoId, usuarioId })))
+      avisarNovasTrilhasDoUsuario(usuarioId, novos(trilhasAntes, trilhasDepois))
     } catch (error) {
       if (nomeDuplicado(error)) {
         res.status(409).json({ error: 'Já existe um usuário com este e-mail.' })
@@ -301,10 +309,9 @@ router.delete(
     const parsedId = id.safeParse(req.params.id)
     if (!parsedId.success) return res.status(404).json({ error: 'Setor não encontrado.' })
     try {
-      // Colaboradores do setor ficam sem setor; atribuições feitas ao setor são removidas.
+      // Colaboradores do setor ficam sem setor. A destinação de conteúdo segue só pelas classes.
       await prisma.$transaction([
         prisma.usuario.updateMany({ where: { setorId: parsedId.data }, data: { setorId: null } }),
-        prisma.atribuicao.deleteMany({ where: { setorId: parsedId.data } }),
         prisma.setor.delete({ where: { id: parsedId.data } }),
       ])
       res.json({ ok: true })

@@ -34,7 +34,7 @@ const permissionOptions: { value: UserRole; label: string; hint: string; icon: R
   {
     value: 'colaborador',
     label: 'Aluno',
-    hint: 'Vê apenas Dashboard e Meus cursos. Os cursos chegam quando um administrador os destina.',
+    hint: 'Vê apenas Dashboard e Meus cursos. Os cursos chegam pelas classes ou quando um administrador os destina.',
     icon: <GraduationCap size={18} />,
   },
   {

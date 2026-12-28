@@ -1,11 +1,11 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { BadgeCheck, Eye, FileText, ListOrdered, RefreshCw, Type } from 'lucide-react'
+import { BadgeCheck, Eye, FileText, ListOrdered, Pencil, RefreshCw, Type } from 'lucide-react'
 import { AudiencePicker } from '@/components/admin/AudiencePicker'
 import { BusinessDaysField } from '@/components/admin/BusinessDaysField'
 import { TrailCoursesEditor } from '@/components/admin/TrailCoursesEditor'
 import { CertificateModal } from '@/components/certificates/CertificateModal'
-import { profileFieldClass } from '@/components/profile/fields'
+import { lockedFieldClass, profileFieldClass } from '@/components/profile/fields'
 import { BackButton } from '@/components/ui/BackButton'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -36,7 +36,7 @@ const emptyForm: FormState = {
   sequential: true,
   certificate: true,
   courseIds: [],
-  audience: { userIds: [], sectorIds: [], classIds: [] },
+  audience: { userIds: [], classIds: [] },
   mandatory: false,
   dueBusinessDays: '',
 }
@@ -50,7 +50,6 @@ function formFromTrail(trail: AdminTrail): FormState {
     courseIds: trail.courses.map((course) => course.id),
     audience: {
       userIds: trail.audience.users.map((item) => item.id),
-      sectorIds: trail.audience.sectors.map((item) => item.id),
       classIds: trail.audience.classes.map((item) => item.id),
     },
     mandatory: trail.mandatory,
@@ -72,6 +71,9 @@ export function TrailFormPage() {
   const [certificatePreview, setCertificatePreview] = useState<CertificateData | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [unlocked, setUnlocked] = useState(false)
+  const snapshotRef = useRef<FormState | null>(null)
+  const readOnly = editing && !unlocked
 
   useEffect(() => {
     let active = true
@@ -80,7 +82,19 @@ export function TrailFormPage() {
         if (!active) return
         setOptions(loadedOptions)
         setCourses(loadedCourses)
-        if (trail) setForm(formFromTrail(trail))
+        if (trail) {
+          const nextForm = formFromTrail(trail)
+          setForm(nextForm)
+          setUnlocked(false)
+          snapshotRef.current = {
+            ...nextForm,
+            courseIds: [...nextForm.courseIds],
+            audience: {
+              userIds: [...nextForm.audience.userIds],
+              classIds: [...nextForm.audience.classIds],
+            },
+          }
+        }
       })
       .catch((caught: unknown) => {
         if (active) setLoadError(caught instanceof Error ? caught.message : 'Não foi possível carregar a trilha.')
@@ -108,8 +122,24 @@ export function TrailFormPage() {
     trail: { coursesCount: Math.max(form.courseIds.length, 2) },
   })
 
+  const stopEditing = () => {
+    const snapshot = snapshotRef.current
+    if (snapshot) {
+      setForm({
+        ...snapshot,
+        courseIds: [...snapshot.courseIds],
+        audience: {
+          userIds: [...snapshot.audience.userIds],
+          classIds: [...snapshot.audience.classIds],
+        },
+      })
+    }
+    setUnlocked(false)
+  }
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (readOnly) return
     if (form.title.trim().length < 2) return showToast('Informe o nome da trilha.')
     if (form.courseIds.length < 2) return showToast('Vincule pelo menos dois cursos à trilha.')
     const dueBusinessDays = Number(form.dueBusinessDays)
@@ -166,12 +196,16 @@ export function TrailFormPage() {
 
       <div className="mb-8">
         <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
-          {editing ? 'Edição' : 'Cadastro'}
+          {readOnly ? 'Consulta' : editing ? 'Edição' : 'Cadastro'}
         </p>
         <h1 className="mt-1 font-display text-[32px] leading-10 font-bold tracking-tight text-ink">
-          {editing ? 'Editar trilha' : 'Nova trilha'}
+          {readOnly ? form.title || 'Trilha' : editing ? 'Editar trilha' : 'Nova trilha'}
         </h1>
-        <p className="mt-1 text-sm text-muted">Dê um nome, escolha para quem a trilha vai e coloque os cursos na ordem.</p>
+        <p className="mt-1 text-sm text-muted">
+          {readOnly
+            ? 'As informações estão só para visualização.'
+            : 'Dê um nome, escolha para quem a trilha vai e coloque os cursos na ordem.'}
+        </p>
       </div>
 
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-6" noValidate>
@@ -181,23 +215,25 @@ export function TrailFormPage() {
             <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">1 · Informações</p>
           </div>
           <div className="flex flex-col gap-5 p-6">
-            <Field label="Nome da trilha" icon={<Type size={15} />}>
+            <Field label="Nome da trilha" icon={<Type size={15} />} locked={readOnly}>
               <input
                 value={form.title}
+                disabled={readOnly}
                 onChange={(event) => update('title', event.target.value)}
-                className={profileFieldClass}
+                className={cn(profileFieldClass, readOnly && lockedFieldClass)}
                 placeholder="Ex.: Formação em Compras"
                 autoFocus={!editing}
               />
             </Field>
-            <Field label="Descrição" icon={<FileText size={15} />}>
+            <Field label="Descrição" icon={<FileText size={15} />} locked={readOnly}>
               <textarea
                 value={form.description}
+                disabled={readOnly}
                 onChange={(event) => update('description', event.target.value)}
                 rows={3}
                 maxLength={2000}
                 placeholder="O que o colaborador aprende ao concluir a trilha"
-                className={cn(profileFieldClass, 'h-auto resize-y py-2.5')}
+                className={cn(profileFieldClass, 'h-auto resize-y py-2.5', readOnly && lockedFieldClass)}
               />
             </Field>
             <div
@@ -205,7 +241,7 @@ export function TrailFormPage() {
               className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-center gap-3">
-                <Switch checked={form.certificate} onChange={(value) => update('certificate', value)} label="Gera certificado" />
+                <Switch checked={form.certificate} disabled={readOnly} onChange={(value) => update('certificate', value)} label="Gera certificado" />
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-sm font-medium text-ink">
                     <BadgeCheck size={15} className="text-muted" /> Gera certificado?
@@ -246,11 +282,20 @@ export function TrailFormPage() {
             </span>
           </div>
           <div className="flex flex-col gap-6 p-6">
-            <AudiencePicker options={options} value={form.audience} onChange={(value) => update('audience', value)} />
+            <fieldset
+              disabled={readOnly}
+              className={cn(
+                'min-w-0 border-0 p-0',
+                readOnly &&
+                  'cursor-not-allowed [&_button]:pointer-events-none [&_input]:pointer-events-none [&_button]:cursor-not-allowed [&_button]:border-line [&_button]:bg-fill [&_button]:text-muted [&_input]:bg-fill [&_input]:text-muted',
+              )}
+            >
+              <AudiencePicker options={options} value={form.audience} onChange={(value) => update('audience', value)} />
+            </fieldset>
 
             <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <Switch checked={form.mandatory} onChange={(value) => update('mandatory', value)} label="Trilha obrigatória" />
+                <Switch checked={form.mandatory} disabled={readOnly} onChange={(value) => update('mandatory', value)} label="Trilha obrigatória" />
                 <div>
                   <p className="text-sm font-medium text-ink">Trilha obrigatória</p>
                   <p className="text-xs text-muted">
@@ -259,7 +304,7 @@ export function TrailFormPage() {
                 </div>
               </div>
               {form.mandatory ? (
-                <BusinessDaysField value={form.dueBusinessDays} onChange={(value) => update('dueBusinessDays', value)} />
+                <BusinessDaysField readOnly={readOnly} value={form.dueBusinessDays} onChange={(value) => update('dueBusinessDays', value)} />
               ) : null}
             </div>
           </div>
@@ -270,10 +315,12 @@ export function TrailFormPage() {
           <div className="flex flex-col gap-4 border-b border-line px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">3 · Cursos</p>
-              <p className="mt-0.5 text-xs text-muted">Adicione os cursos e arraste para definir a ordem.</p>
+              <p className="mt-0.5 text-xs text-muted">
+                {readOnly ? 'Cursos na ordem da trilha.' : 'Adicione os cursos e arraste para definir a ordem.'}
+              </p>
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-              <Switch checked={form.sequential} onChange={(value) => update('sequential', value)} label="Sequência obrigatória" />
+              <Switch checked={form.sequential} disabled={readOnly} onChange={(value) => update('sequential', value)} label="Sequência obrigatória" />
               <div>
                 <p className="inline-flex items-center gap-1.5 text-sm font-medium text-ink">
                   <ListOrdered size={15} className="text-muted" /> Sequência obrigatória
@@ -290,17 +337,26 @@ export function TrailFormPage() {
               value={form.courseIds}
               sequential={form.sequential}
               onChange={(value) => update('courseIds', value)}
+              readOnly={readOnly}
             />
           </div>
         </Card>
 
         <div className="flex flex-col-reverse gap-3 rounded-2xl border border-line bg-surface px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
-          <Button variant="ghost" type="button" onClick={() => navigate('/admin/conteudos?aba=trilhas')}>
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={saving} icon={saving ? <Spinner className="h-4 w-4" /> : undefined}>
-            {saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Cadastrar trilha'}
-          </Button>
+          {readOnly ? (
+            <Button type="button" icon={<Pencil size={16} />} onClick={() => setUnlocked(true)}>
+              Editar
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" type="button" onClick={editing ? stopEditing : () => navigate('/admin/conteudos?aba=trilhas')}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={saving} icon={saving ? <Spinner className="h-4 w-4" /> : undefined}>
+                {saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Cadastrar trilha'}
+              </Button>
+            </>
+          )}
         </div>
       </form>
 
@@ -309,9 +365,19 @@ export function TrailFormPage() {
   )
 }
 
-function Field({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
+function Field({
+  label,
+  icon,
+  locked,
+  children,
+}: {
+  label: string
+  icon: ReactNode
+  locked?: boolean
+  children: ReactNode
+}) {
   return (
-    <label className="flex flex-col gap-2">
+    <label className={cn('flex flex-col gap-2', locked && 'cursor-not-allowed')}>
       <span className="inline-flex items-center gap-1.5 font-display text-xs font-semibold tracking-wide text-ink">
         <span className="text-muted">{icon}</span>
         {label}

@@ -162,7 +162,7 @@ export function SettingsPage() {
         gender="m"
         countLabel={(count) => plural(count, 'colaborador', 'colaboradores')}
         deleteWarning={(item) =>
-          `${item.count > 0 ? `${plural(item.count, 'colaborador ficará', 'colaboradores ficarão')} sem setor e ` : ''}os cursos destinados a este setor deixarão de ser atribuídos por ele.`
+          `${item.count > 0 ? `${plural(item.count, 'colaborador ficará', 'colaboradores ficarão')} sem setor.` : 'O setor sai da lista de cadastro.'}`
         }
         items={sectors.map((sector) => ({ id: sector.id, name: sector.name, count: sector.usersCount }))}
         onCreate={async (name) => {

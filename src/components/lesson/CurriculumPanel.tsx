@@ -148,9 +148,16 @@ export function CurriculumPanel({
           const minutes = moduleMinutes(module)
           const videoCount = module.lessons.filter((lesson) => lesson.kind === 'video').length
           const flat = Boolean(stages) && module.lessons.length === 1
+          const selected = flat && module.lessons[0]?.id === currentLessonId
+          const holdsCurrent = module.lessons.some((lesson) => lesson.id === currentLessonId)
 
           return (
-            <div key={module.id} className={cn(embedded ? 'rounded-lg' : current ? 'bg-fill/40' : 'bg-surface/60')}>
+            <div
+              key={module.id}
+              className={cn(
+                embedded ? 'rounded-lg' : holdsCurrent ? 'bg-accent/10' : current ? 'bg-fill/40' : 'bg-surface/60',
+              )}
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -161,12 +168,14 @@ export function CurriculumPanel({
                   toggle(module.id, moduleIndex)
                 }}
                 aria-expanded={flat ? undefined : expanded}
-                aria-current={flat && module.lessons[0].id === currentLessonId ? 'true' : undefined}
+                aria-current={selected ? 'true' : undefined}
                 title={flat && locked ? 'Liberada após concluir a etapa anterior.' : undefined}
                 className={cn(
                   'flex w-full items-center justify-between pr-4 text-left transition-colors hover:bg-fill/50',
                   embedded ? 'rounded-lg py-2.5 pl-[13px]' : 'py-4 pl-[21px]',
                   flat && locked && 'cursor-not-allowed',
+                  selected && 'bg-accent/15 shadow-[inset_3px_0_0_var(--soaco-accent)] hover:bg-accent/15',
+                  holdsCurrent && !flat && 'bg-accent/10',
                 )}
               >
                 <div className="flex items-center gap-2">
@@ -174,21 +183,29 @@ export function CurriculumPanel({
                     ref={circleRef('module', module.id)}
                     className={cn(
                       'relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
-                      done || current ? 'border-ink bg-ink text-canvas' : 'border-line bg-elevated text-muted',
+                      selected
+                        ? 'border-accent bg-accent text-accent-ink ring-2 ring-accent/40'
+                        : done || current
+                          ? 'border-ink bg-ink text-canvas'
+                          : 'border-line bg-elevated text-muted',
                     )}
                   >
                     {done ? <Check size={15} strokeWidth={3} /> : locked ? <Lock size={13} /> : <CircleDashed size={15} />}
                   </div>
                   <div className="flex flex-col">
-                    <span className={cn('text-sm text-ink', current ? 'font-medium' : 'font-normal')}>
+                    <span className={cn('text-sm text-ink', selected || holdsCurrent || current ? 'font-semibold' : 'font-normal')}>
                       {module.title}
                     </span>
-                    <span className="text-xs text-muted">
-                      {stages
-                        ? module.lessons.length > 1
-                          ? `${module.lessons.length} subetapas`
-                          : lessonMeta(module.lessons[0])
-                        : `${videoCount} aulas · ${formatMinutes(minutes)}`}
+                    <span className={cn('text-xs', selected ? 'font-semibold text-accent' : 'text-muted')}>
+                      {selected
+                        ? stages
+                          ? 'Etapa atual'
+                          : 'Aula atual'
+                        : stages
+                          ? module.lessons.length > 1
+                            ? `${module.lessons.length} subetapas`
+                            : lessonMeta(module.lessons[0])
+                          : `${videoCount} aulas · ${formatMinutes(minutes)}`}
                     </span>
                   </div>
                 </div>
@@ -213,24 +230,29 @@ export function CurriculumPanel({
                           key={lesson.id}
                           type="button"
                           onClick={() => onSelectLesson(lesson, moduleIndex)}
+                          aria-current={active ? 'true' : undefined}
                           className={cn(
                             'group relative flex w-full items-start gap-3 rounded-lg border p-2 text-left transition-colors',
-                            active ? 'my-1 border-accent/50 bg-elevated shadow-md' : 'border-transparent hover:bg-elevated/60',
+                            active
+                              ? 'my-1 border-accent/60 bg-accent/15 shadow-[inset_3px_0_0_var(--soaco-accent)]'
+                              : 'border-transparent hover:bg-elevated/60',
                           )}
                         >
                           <div
                             ref={circleRef('lesson', lesson.id)}
                             className={cn(
                               'relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
-                              active || lesson.done
-                                ? 'border-ink bg-ink text-canvas'
-                                : 'border-line bg-elevated text-muted',
+                              active
+                                ? 'border-accent bg-accent text-accent-ink ring-2 ring-accent/40'
+                                : lesson.done
+                                  ? 'border-ink bg-ink text-canvas'
+                                  : 'border-line bg-elevated text-muted',
                             )}
                           >
-                            {active ? (
-                              <Volume2 size={13} />
-                            ) : lesson.done ? (
+                            {lesson.done ? (
                               <Check size={13} strokeWidth={3} />
+                            ) : active ? (
+                              <Volume2 size={13} />
                             ) : lessonLocked(lesson) ? (
                               <Lock size={12} />
                             ) : lesson.kind === 'pdf' ? (
@@ -245,19 +267,19 @@ export function CurriculumPanel({
                             <span
                               className={cn(
                                 'truncate text-sm transition-colors',
-                                active ? 'font-medium text-ink' : 'text-ink',
+                                active ? 'font-semibold text-ink' : 'text-ink',
                               )}
                             >
                               {lesson.title}
                             </span>
                             <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                              {stages ? (
-                                <span>{lessonMeta(lesson)}</span>
-                              ) : active ? (
+                              {active ? (
                                 <span className="flex items-center gap-1 font-semibold text-accent">
                                   <span className={cn('h-1.5 w-1.5 rounded-full bg-accent', playing && 'animate-ping')} />
-                                  {playing ? 'Reproduzindo agora' : 'Aula atual'}
+                                  {playing ? 'Reproduzindo agora' : stages ? 'Etapa atual' : 'Aula atual'}
                                 </span>
+                              ) : stages ? (
+                                <span>{lessonMeta(lesson)}</span>
                               ) : (
                                 <span className="flex items-center gap-1">
                                   {lesson.kind === 'video' ? <PlayCircle size={12} className="text-accent" /> : null}

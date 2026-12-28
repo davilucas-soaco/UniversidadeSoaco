@@ -268,7 +268,7 @@ const adminCoursesTour: OnboardingTourDefinition = {
       id: 'table',
       title: 'Cursos cadastrados',
       description:
-        'Pesquise na busca acima e filtre ou ordene clicando no cabeçalho das colunas. Nas ações de cada linha você destina o público, edita, testa a visão do aluno ou exclui o curso.',
+        'Pesquise na busca acima e filtre ou ordene clicando no cabeçalho das colunas. Nas ações de cada linha você destina o público, vê as configurações do curso, testa a visão do aluno ou exclui o curso.',
       element: `${tour('admin-courses-table')} thead`,
       position: 'bottom',
     },
@@ -301,7 +301,7 @@ const courseFormTour: OnboardingTourDefinition = {
       id: 'audience',
       title: '2 · Destinado a',
       description:
-        'Escolha se o curso vai para setores ou classes e acrescente colaboradores individualmente. Quem for incluído recebe um e-mail avisando.',
+        'Escolha as classes e acrescente colaboradores individualmente. Quem entrar numa classe destinada também recebe o curso e o e-mail de aviso.',
       element: tour('course-audience'),
       position: 'top',
     },
@@ -322,7 +322,7 @@ const courseFormTour: OnboardingTourDefinition = {
     {
       id: 'pipeline',
       title: '3 · Etapas',
-      description: 'Adicione etapas, arraste para reordenar e clique em uma etapa para editar o conteúdo dela.',
+      description: 'Adicione etapas, arraste etapas e subetapas para reordenar e clique em um item para editar o conteúdo dele.',
       element: tour('course-pipeline'),
       position: 'top',
     },
@@ -368,7 +368,7 @@ const trailFormTour: OnboardingTourDefinition = {
     {
       id: 'audience',
       title: '2 · Destinado a',
-      description: 'Quem recebe a trilha passa a ter todos os cursos dela, sem precisar destinar curso por curso.',
+      description: 'Escolha as classes e os colaboradores. Quem recebe a trilha passa a ter todos os cursos dela, e quem entrar na classe depois também.',
       element: tour('trail-audience'),
       position: 'top',
     },
@@ -488,7 +488,7 @@ const settingsTour: OnboardingTourDefinition = {
       id: 'nav',
       title: 'Seções',
       description:
-        'Setores e classes organizam os colaboradores e definem para quem os cursos vão; as categorias organizam os cursos. Em Provas você cria as avaliações reutilizáveis e em E-mail configura o envio dos avisos.',
+        'As classes definem para quem os cursos vão; os setores organizam os colaboradores e as categorias organizam os cursos. Em Provas você cria as avaliações reutilizáveis e em E-mail configura o envio dos avisos.',
       element: tour('settings-nav'),
       position: 'right',
     },

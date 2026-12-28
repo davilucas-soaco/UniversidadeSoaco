@@ -13,7 +13,6 @@ type ActionsProps = {
 
 /** Próximos passos depois de concluir um curso (usado no painel lateral e na janela de conclusão). */
 export function CourseCompletedActions({ next, hasCertificate, onNext, onTrail, onCertificate, onCourses }: ActionsProps) {
-  const fromTrail = Boolean(next.trail && next.course && next.trail.courses.some((course) => course.id === next.course?.id))
   return (
     <div className="flex flex-col gap-2">
       {next.course ? (
@@ -23,9 +22,7 @@ export function CourseCompletedActions({ next, hasCertificate, onNext, onTrail, 
           className="soaco-press flex items-center gap-3 rounded-xl bg-accent px-4 py-3 text-left text-accent-ink shadow-lg shadow-accent/20 transition hover:bg-accent-strong"
         >
           <span className="min-w-0 flex-1">
-            <span className="block font-display text-sm font-semibold">
-              {fromTrail ? 'Continuar para o próximo curso' : 'Ir para o próximo curso'}
-            </span>
+            <span className="block font-display text-sm font-semibold">Continuar para o próximo curso</span>
             <span className="block truncate text-xs opacity-85">{next.course.title}</span>
           </span>
           <ArrowRight size={18} className="shrink-0" />
@@ -67,7 +64,7 @@ export function CourseCompletedModal({
   onClose,
   ...actions
 }: ActionsProps & { open: boolean; courseTitle: string; onClose: () => void }) {
-  const trailDone = actions.next.trail && !actions.next.course ? actions.next.trail : null
+  const trailDone = actions.next.trailComplete ? actions.next.trail : null
   return (
     <Modal open={open} title="Curso concluído!" onClose={onClose} width="max-w-md">
       <div className="flex flex-col items-center gap-2 pb-5 text-center">

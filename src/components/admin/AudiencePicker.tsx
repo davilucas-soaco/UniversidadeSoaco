@@ -1,10 +1,8 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Building2, Check, Plus, Search, UserRound, UsersRound, X } from 'lucide-react'
+import { Check, ChevronDown, Plus, Search, UserRound, UsersRound, X } from 'lucide-react'
 import { coveredByGroup, type AudienceSelection } from '@/lib/audience'
 import { cn } from '@/lib/cn'
 import type { CourseAudienceOptions } from '@/types'
-
-type GroupKind = 'sector' | 'class'
 
 const MAX_SUGGESTIONS = 8
 
@@ -20,7 +18,7 @@ function normalize(text: string) {
     .replace(/[\u0300-\u036f]/g, '')
 }
 
-/** Para quem o curso vai: setores ou classes, mais colaboradores avulsos que ainda não estão no curso. */
+/** Para quem o curso vai: classes, mais colaboradores avulsos que ainda não estão no curso. */
 export function AudiencePicker({
   options,
   value,
@@ -36,42 +34,26 @@ export function AudiencePicker({
   const inputRef = useRef<HTMLInputElement>(null)
   const listId = useId()
   const [groupQuery, setGroupQuery] = useState('')
-  const [kind, setKind] = useState<GroupKind | null>(
-    value.classIds.length > 0 ? 'class' : value.sectorIds.length > 0 ? 'sector' : null,
-  )
+  const [classesOpen, setClassesOpen] = useState(false)
 
-  const groups =
-    kind === 'sector'
-      ? options.sectors.map((item) => ({
-          id: item.id,
-          name: item.name,
-          description: null,
-          countLabel: `${item.usersCount} colaborador${item.usersCount === 1 ? '' : 'es'}`,
-        }))
-      : kind === 'class'
-        ? options.classes.map((item) => ({
-            id: item.id,
-            name: item.name,
-            description: item.description,
-            countLabel: `${item.membersCount} membro${item.membersCount === 1 ? '' : 's'}`,
-          }))
-        : []
+  const groups = options.classes.map((item) => ({
+    id: item.id,
+    name: item.name,
+    description: item.description,
+    countLabel: `${item.membersCount} membro${item.membersCount === 1 ? '' : 's'}`,
+  }))
   const groupTerm = normalize(groupQuery.trim())
   const visibleGroups = groupTerm
     ? groups.filter((group) => normalize(`${group.name} ${group.description ?? ''}`).includes(groupTerm))
     : groups
-  const selectedGroupIds = kind === 'sector' ? value.sectorIds : kind === 'class' ? value.classIds : []
-  const selectedGroups = groups.filter((group) => selectedGroupIds.includes(group.id))
-  const otherKindSelected = kind === 'sector' ? value.classIds.length > 0 : kind === 'class' && value.sectorIds.length > 0
+  const selectedGroups = groups.filter((group) => value.classIds.includes(group.id))
 
   const setGroups = (ids: number[]) => {
-    // Setores e classes não se misturam: marcar um tipo limpa o outro.
     const next: AudienceSelection = {
-      sectorIds: kind === 'sector' ? ids : [],
-      classIds: kind === 'class' ? ids : [],
+      classIds: ids,
       userIds: value.userIds,
     }
-    // Quem passou a receber pelo grupo sai da lista de avulsos.
+    // Quem passou a receber pela classe sai da lista de avulsos.
     next.userIds = value.userIds.filter((userId) => {
       const user = options.users.find((item) => item.id === userId)
       return !user || !coveredByGroup(user, next)
@@ -81,12 +63,10 @@ export function AudiencePicker({
 
   const toggleGroup = (groupId: number) =>
     setGroups(
-      selectedGroupIds.includes(groupId)
-        ? selectedGroupIds.filter((id) => id !== groupId)
-        : [...selectedGroupIds, groupId],
+      value.classIds.includes(groupId) ? value.classIds.filter((id) => id !== groupId) : [...value.classIds, groupId],
     )
 
-  // Sugestões: quem ainda não está no curso (nem pelo grupo, nem como avulso) e combina com o que foi digitado.
+  // Sugestões: quem ainda não está no curso (nem pela classe, nem como avulso) e combina com o que foi digitado.
   const suggestions = useMemo(() => {
     const term = normalize(query.trim())
     if (!term) return []
@@ -135,60 +115,16 @@ export function AudiencePicker({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
-        <span className="font-display text-xs font-semibold tracking-wide text-ink">Grupo</span>
-        <div role="radiogroup" aria-label="Tipo de grupo" className="grid gap-2 sm:grid-cols-2">
-          {(
-            [
-              { value: 'sector', label: 'Setores', hint: 'Todos os colaboradores dos setores escolhidos', icon: <Building2 size={18} /> },
-              { value: 'class', label: 'Classes', hint: 'Todos os membros das classes escolhidas', icon: <UsersRound size={18} /> },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role="radio"
-              aria-checked={kind === item.value}
-              onClick={() => {
-                if (kind === item.value) {
-                  setKind(null)
-                  onChange({
-                    ...value,
-                    sectorIds: item.value === 'sector' ? [] : value.sectorIds,
-                    classIds: item.value === 'class' ? [] : value.classIds,
-                  })
-                } else {
-                  setKind(item.value)
-                }
-                setGroupQuery('')
-              }}
-              className={cn(
-                'soaco-press flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition',
-                kind === item.value
-                  ? 'border-accent bg-accent/10 ring-2 ring-accent/20'
-                  : 'border-line bg-surface hover:border-accent/40',
-              )}
-            >
-              <span
-                className={cn(
-                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                  kind === item.value ? 'bg-accent text-accent-ink' : 'bg-fill text-muted',
-                )}
-              >
-                {item.icon}
-              </span>
-              <span className="min-w-0">
-                <span className="block font-display text-sm font-semibold text-ink">{item.label}</span>
-                <span className="block text-[11px] text-muted">{item.hint}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <span className="inline-flex items-center gap-1.5 font-display text-xs font-semibold tracking-wide text-ink">
+          <UsersRound size={15} className="text-muted" /> Classes
+        </span>
+        <p className="text-[11px] text-muted">
+          Todos os membros das classes escolhidas. Quem for alocado nelas depois também recebe o conteúdo.
+        </p>
 
-        {kind === null ? (
-          <p className="text-[11px] text-muted">Escolha primeiro se o curso vai para setores ou para classes (opcional).</p>
-        ) : groups.length === 0 ? (
+        {groups.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line px-4 py-3 text-xs text-muted">
-            {kind === 'sector' ? 'Nenhum setor cadastrado' : 'Nenhuma classe cadastrada'}. Cadastre em Configurações.
+            Nenhuma classe cadastrada. Cadastre em Configurações.
           </p>
         ) : (
           <>
@@ -222,78 +158,99 @@ export function AudiencePicker({
               </div>
             ) : null}
 
-            <div className="overflow-hidden rounded-xl border border-line">
-              <label className="flex items-center gap-2 border-b border-line bg-fill px-4 py-2">
-                <Search size={15} className="shrink-0 text-muted" />
-                <input
-                  value={groupQuery}
-                  onChange={(event) => setGroupQuery(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.preventDefault()
-                  }}
-                  placeholder={kind === 'sector' ? 'Pesquisar setor…' : 'Pesquisar classe…'}
-                  aria-label={kind === 'sector' ? 'Pesquisar setor' : 'Pesquisar classe'}
-                  className="w-full bg-transparent py-0.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none"
-                  autoComplete="off"
-                />
-                {groupQuery ? (
-                  <button
-                    type="button"
-                    aria-label="Limpar pesquisa"
-                    onClick={() => setGroupQuery('')}
-                    className="rounded-full p-0.5 text-muted hover:bg-surface hover:text-ink"
-                  >
-                    <X size={13} />
-                  </button>
-                ) : null}
-              </label>
-              <div role="group" aria-label={kind === 'sector' ? 'Setores' : 'Classes'} className="max-h-64 overflow-y-auto">
-                {visibleGroups.length === 0 ? (
-                  <p className="px-4 py-4 text-center text-xs text-muted">
-                    {kind === 'sector' ? 'Nenhum setor encontrado.' : 'Nenhuma classe encontrada.'}
-                  </p>
-                ) : null}
-                {visibleGroups.map((group) => {
-                  const selected = selectedGroupIds.includes(group.id)
-                  return (
-                    <button
-                      key={group.id}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={selected}
-                      onClick={() => toggleGroup(group.id)}
-                      className={cn(
-                        'flex w-full items-center gap-3 border-b border-line/60 px-4 py-2.5 text-left transition last:border-0',
-                        selected ? 'bg-accent/10' : 'hover:bg-fill',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                          selected ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface',
-                        )}
+            <button
+              type="button"
+              aria-expanded={classesOpen}
+              onClick={() => {
+                setClassesOpen((open) => !open)
+                setGroupQuery('')
+              }}
+              className="soaco-press flex w-full items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-left transition hover:border-accent/40"
+            >
+              <span className="min-w-0">
+                <span className="block font-display text-sm font-semibold text-ink">
+                  {classesOpen ? 'Ocultar classes' : 'Ver classes'}
+                </span>
+                <span className="block text-[11px] text-muted">
+                  {groups.length} {groups.length === 1 ? 'classe cadastrada' : 'classes cadastradas'}
+                  {selectedGroups.length > 0
+                    ? ` · ${selectedGroups.length} ${selectedGroups.length === 1 ? 'selecionada' : 'selecionadas'}`
+                    : ''}
+                </span>
+              </span>
+              <ChevronDown size={18} className={cn('shrink-0 text-muted transition-transform', classesOpen && 'rotate-180')} />
+            </button>
+
+            {classesOpen ? (
+              <>
+                <div className="overflow-hidden rounded-xl border border-line">
+                  <label className="flex items-center gap-2 border-b border-line bg-fill px-4 py-2">
+                    <Search size={15} className="shrink-0 text-muted" />
+                    <input
+                      value={groupQuery}
+                      onChange={(event) => setGroupQuery(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') event.preventDefault()
+                      }}
+                      placeholder="Pesquisar classe…"
+                      aria-label="Pesquisar classe"
+                      className="w-full bg-transparent py-0.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none"
+                      autoComplete="off"
+                    />
+                    {groupQuery ? (
+                      <button
+                        type="button"
+                        aria-label="Limpar pesquisa"
+                        onClick={() => setGroupQuery('')}
+                        className="rounded-full p-0.5 text-muted hover:bg-surface hover:text-ink"
                       >
-                        {selected ? <Check size={11} strokeWidth={3} /> : null}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={cn('block truncate text-sm text-ink', selected && 'font-semibold')}>
-                          {group.name}
-                        </span>
-                        {group.description ? (
-                          <span className="block truncate text-[11px] text-muted">{group.description}</span>
-                        ) : null}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-muted">{group.countLabel}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-            <p className="text-[11px] text-muted">
-              {otherKindSelected
-                ? `O curso já está destinado a ${kind === 'sector' ? 'classes' : 'setores'}. Marcar aqui substitui essa seleção.`
-                : `Marque ${kind === 'sector' ? 'um ou mais setores' : 'uma ou mais classes'}. Clique de novo para desmarcar.`}
-            </p>
+                        <X size={13} />
+                      </button>
+                    ) : null}
+                  </label>
+                  <div role="group" aria-label="Classes" className="max-h-64 overflow-y-auto">
+                    {visibleGroups.length === 0 ? (
+                      <p className="px-4 py-4 text-center text-xs text-muted">Nenhuma classe encontrada.</p>
+                    ) : null}
+                    {visibleGroups.map((group) => {
+                      const selected = value.classIds.includes(group.id)
+                      return (
+                        <button
+                          key={group.id}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={selected}
+                          onClick={() => toggleGroup(group.id)}
+                          className={cn(
+                            'flex w-full items-center gap-3 border-b border-line/60 px-4 py-2.5 text-left transition last:border-0',
+                            selected ? 'bg-accent/10' : 'hover:bg-fill',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
+                              selected ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface',
+                            )}
+                          >
+                            {selected ? <Check size={11} strokeWidth={3} /> : null}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className={cn('block truncate text-sm text-ink', selected && 'font-semibold')}>
+                              {group.name}
+                            </span>
+                            {group.description ? (
+                              <span className="block truncate text-[11px] text-muted">{group.description}</span>
+                            ) : null}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-muted">{group.countLabel}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted">Marque uma ou mais classes. Clique de novo para desmarcar.</p>
+              </>
+            ) : null}
           </>
         )}
       </div>
@@ -402,7 +359,7 @@ export function AudiencePicker({
         </div>
         <p className="text-[11px] text-muted">
           {coveredCount > 0
-            ? `Sugere só quem ainda não está no curso: ${coveredCount} ${coveredCount === 1 ? 'colaborador já recebe' : 'colaboradores já recebem'} pelo grupo.`
+            ? `Sugere só quem ainda não está no curso: ${coveredCount} ${coveredCount === 1 ? 'colaborador já recebe' : 'colaboradores já recebem'} pela classe.`
             : 'Digite para ver sugestões. Enter adiciona a sugestão destacada.'}
         </p>
       </div>

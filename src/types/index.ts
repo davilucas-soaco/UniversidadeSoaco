@@ -218,7 +218,6 @@ export type AdminCourse = {
   unitsCount: number
   audience: {
     users: { id: string; name: string }[]
-    sectors: { id: number; name: string }[]
     classes: { id: number; name: string }[]
   }
   mandatory: boolean
@@ -252,7 +251,7 @@ export type AdminTrailInput = {
   sequential: boolean
   certificate: boolean
   courseIds: string[]
-  audience: { userIds: string[]; sectorIds: number[]; classIds: number[] }
+  audience: { userIds: string[]; classIds: number[] }
   mandatory: boolean
   dueBusinessDays: number | null
 }
@@ -309,7 +308,7 @@ export type AdminCourseInput = {
   sequential: boolean
   certificate: boolean
   stages: (AdminStageInput & { children: AdminStageInput[] })[]
-  audience: { userIds: string[]; sectorIds: number[]; classIds: number[] }
+  audience: { userIds: string[]; classIds: number[] }
   mandatory: boolean
   dueBusinessDays: number | null
   /** custom mantém a imagem enviada. video usa a miniatura do primeiro vídeo. */
@@ -325,7 +324,6 @@ export type CourseAudienceOptions = {
     sectorName: string | null
     classIds: number[]
   }[]
-  sectors: Sector[]
   classes: ClassGroup[]
   categories: CourseCategory[]
 }
@@ -424,7 +422,7 @@ export type Course = {
   lastAccessAt?: string
 }
 
-export type AssignmentTarget = 'usuario' | 'setor' | 'classe'
+export type AssignmentTarget = 'usuario' | 'classe'
 
 export type PerformancePoint = {
   label: string

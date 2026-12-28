@@ -46,7 +46,6 @@ const cursoSchema = z
     stages: z.array(etapaSchema).min(1, 'Cadastre pelo menos uma etapa.').max(50),
     audience: z.object({
       userIds: z.array(z.string()).max(2000).default([]),
-      sectorIds: z.array(z.number().int().positive()).max(200).default([]),
       classIds: z.array(z.number().int().positive()).max(200).default([]),
     }),
     mandatory: z.boolean().default(false),
@@ -57,9 +56,6 @@ const cursoSchema = z
   .superRefine((valor, ctx) => {
     if (valor.mandatory && !valor.dueBusinessDays) {
       ctx.addIssue({ code: 'custom', path: ['dueBusinessDays'], message: 'Defina o prazo do curso obrigatório em dias úteis.' })
-    }
-    if (valor.audience.sectorIds.length > 0 && valor.audience.classIds.length > 0) {
-      ctx.addIssue({ code: 'custom', path: ['audience'], message: 'Destine o curso a setores ou a classes, não aos dois.' })
     }
     const unidades = valor.stages.flatMap((etapa) => (etapa.children.length > 0 ? etapa.children : [etapa]))
     for (const etapa of unidades) {
@@ -87,7 +83,6 @@ const cursoInclude = {
     where: { trilhaId: null },
     include: {
       usuario: { select: { id: true, nome: true } },
-      setor: { select: { id: true, nome: true } },
       classe: { select: { id: true, nome: true } },
     },
   },
@@ -129,7 +124,6 @@ function toCursoAdmin(curso: CursoAdmin) {
     unitsCount: unidadesDoCurso(arvore).length,
     audience: {
       users: atribuicoes.flatMap((item) => (item.usuario ? [{ id: item.usuario.id, name: item.usuario.nome }] : [])),
-      sectors: atribuicoes.flatMap((item) => (item.setor ? [{ id: item.setor.id, name: item.setor.nome }] : [])),
       classes: atribuicoes.flatMap((item) => (item.classe ? [{ id: item.classe.id, name: item.classe.nome }] : [])),
     },
     mandatory: atribuicoes.some((item) => item.obrigatorio),
@@ -260,7 +254,6 @@ const destinacaoSchema = z
   .object({
     audience: z.object({
       userIds: z.array(z.string()).max(2000).default([]),
-      sectorIds: z.array(z.number().int().positive()).max(200).default([]),
       classIds: z.array(z.number().int().positive()).max(200).default([]),
     }),
     mandatory: z.boolean().default(false),
@@ -269,9 +262,6 @@ const destinacaoSchema = z
   .superRefine((valor, ctx) => {
     if (valor.mandatory && !valor.dueBusinessDays) {
       ctx.addIssue({ code: 'custom', path: ['dueBusinessDays'], message: 'Defina o prazo do curso obrigatório em dias úteis.' })
-    }
-    if (valor.audience.sectorIds.length > 0 && valor.audience.classIds.length > 0) {
-      ctx.addIssue({ code: 'custom', path: ['audience'], message: 'Destine o curso a setores ou a classes, não aos dois.' })
     }
   })
 
@@ -284,7 +274,6 @@ async function salvarAtribuicoes(tx: Prisma.TransactionClient, cursoId: string, 
   const dias = input.mandatory ? (input.dueBusinessDays ?? null) : null
   const linhas = [
     ...[...new Set(input.audience.userIds)].map((usuarioId) => ({ alvo: 'usuario', usuarioId })),
-    ...[...new Set(input.audience.sectorIds)].map((setorId) => ({ alvo: 'setor', setorId })),
     ...[...new Set(input.audience.classIds)].map((classeId) => ({ alvo: 'classe', classeId })),
   ]
   if (linhas.length === 0) return
@@ -330,7 +319,7 @@ function validar(res: Response, body: unknown) {
 router.get(
   '/opcoes',
   asyncHandler(async (_req, res) => {
-    const [usuarios, setores, classes, categorias] = await Promise.all([
+    const [usuarios, classes, categorias] = await Promise.all([
       prisma.usuario.findMany({
         where: { ativo: true },
         orderBy: { nome: 'asc' },
@@ -343,7 +332,6 @@ router.get(
           classes: { select: { classeId: true } },
         },
       }),
-      prisma.setor.findMany({ orderBy: { nome: 'asc' }, include: { _count: { select: { usuarios: true } } } }),
       prisma.classe.findMany({ orderBy: { nome: 'asc' }, include: { _count: { select: { membros: true } } } }),
       prisma.categoria.findMany({ orderBy: { nome: 'asc' }, select: { nome: true } }),
     ])
@@ -357,7 +345,6 @@ router.get(
         sectorName: item.setor?.nome ?? null,
         classIds: item.classes.map((membro) => membro.classeId),
       })),
-      sectors: setores.map((item) => ({ id: item.id, name: item.nome, usersCount: item._count.usuarios })),
       classes: classes.map((item) => ({ id: item.id, name: item.nome, description: item.descricao, membersCount: item._count.membros })),
     })
   }),
@@ -484,7 +471,7 @@ async function salvarCurso(req: Request, res: Response, cursoId: string | null) 
     avisarNovosDestinatarios(novos(antes, depois).map((usuarioId) => ({ cursoId: curso.id, usuarioId })))
   } catch (error) {
     if (naoEncontrado(error)) {
-      res.status(cursoId ? 404 : 400).json({ error: 'Curso, colaborador, setor ou classe não encontrado.' })
+      res.status(cursoId ? 404 : 400).json({ error: 'Curso, colaborador ou classe não encontrado.' })
       return
     }
     throw error
@@ -526,7 +513,7 @@ router.patch(
       avisarNovosDestinatarios(novos(antes, await destinatariosDoCurso(cursoId)).map((usuarioId) => ({ cursoId, usuarioId })))
     } catch (error) {
       if (naoEncontrado(error)) {
-        res.status(400).json({ error: 'Colaborador, setor ou classe não encontrado.' })
+        res.status(400).json({ error: 'Colaborador ou classe não encontrado.' })
         return
       }
       throw error

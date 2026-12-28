@@ -31,11 +31,13 @@ export function TrailCoursesEditor({
   value,
   sequential,
   onChange,
+  readOnly = false,
 }: {
   courses: AdminCourse[]
   value: string[]
   sequential: boolean
   onChange: (value: string[]) => void
+  readOnly?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -92,6 +94,7 @@ export function TrailCoursesEditor({
 
   return (
     <div className="flex flex-col gap-4">
+      {readOnly ? null : (
       <div className="relative">
         <label className="flex items-center gap-2 rounded-xl border border-line bg-fill px-3 py-2.5 transition-colors focus-within:border-accent/60">
           <Search size={16} className="shrink-0 text-muted" />
@@ -155,6 +158,7 @@ export function TrailCoursesEditor({
           </div>
         ) : null}
       </div>
+      )}
 
       {selected.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line px-6 py-10 text-center">
@@ -175,8 +179,9 @@ export function TrailCoursesEditor({
           {selected.map((course, index) => (
             <li
               key={course.id}
-              draggable
+              draggable={!readOnly}
               onDragStart={(event) => {
+                if (readOnly) return
                 setDragIndex(index)
                 event.dataTransfer.effectAllowed = 'move'
                 event.dataTransfer.setData('text/plain', course.id)
@@ -192,7 +197,8 @@ export function TrailCoursesEditor({
                 setDropIndex(event.clientY < rect.top + rect.height / 2 ? index : index + 1)
               }}
               className={cn(
-                'group relative flex items-center gap-3 rounded-xl border border-line bg-surface p-2.5 pr-3 transition',
+                'group relative flex items-center gap-3 rounded-xl border p-2.5 pr-3 transition',
+                readOnly ? 'border-line bg-fill' : 'border-line bg-surface',
                 dragIndex === index && 'opacity-40',
                 dropIndex === index && dragIndex !== null && 'before:absolute before:inset-x-3 before:-top-[5px] before:h-0.5 before:rounded-full before:bg-accent',
                 dropIndex === index + 1 &&
@@ -201,7 +207,9 @@ export function TrailCoursesEditor({
                   'after:absolute after:inset-x-3 after:-bottom-[5px] after:h-0.5 after:rounded-full after:bg-accent',
               )}
             >
-              <GripVertical size={16} className="shrink-0 cursor-grab text-muted/60 active:cursor-grabbing" aria-hidden />
+              {readOnly ? null : (
+                <GripVertical size={16} className="shrink-0 cursor-grab text-muted/60 active:cursor-grabbing" aria-hidden />
+              )}
               <span
                 className={cn(
                   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-xs font-bold',
@@ -224,6 +232,7 @@ export function TrailCoursesEditor({
                   {course.category} · {hoursLabel(course.durationHours)}
                 </p>
               </div>
+              {readOnly ? null : (
               <div className="flex shrink-0 items-center">
                 <button
                   type="button"
@@ -255,6 +264,7 @@ export function TrailCoursesEditor({
                   <X size={15} />
                 </button>
               </div>
+              )}
             </li>
           ))}
         </ol>

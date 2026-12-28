@@ -48,7 +48,6 @@ function diasNoIntervalo(inicio: string, fim: string) {
 
 function alcanca(usuario: UsuarioEscopo, atribuicao: AtribuicaoEscopo) {
   if (atribuicao.alvo === 'usuario') return atribuicao.usuarioId === usuario.id
-  if (atribuicao.alvo === 'setor') return atribuicao.setorId != null && atribuicao.setorId === usuario.setorId
   if (atribuicao.alvo === 'classe') return atribuicao.classeId != null && usuario.classeIds.includes(atribuicao.classeId)
   return false
 }

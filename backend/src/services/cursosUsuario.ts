@@ -28,7 +28,7 @@ export type EtapaDoUsuario = {
 }
 
 export type StatusCurso = 'pendente' | 'em_andamento' | 'concluido'
-export type AlvoAtribuicao = 'usuario' | 'setor' | 'classe'
+export type AlvoAtribuicao = 'usuario' | 'classe'
 
 /** Mesmo formato do tipo `Course` do frontend, já com o progresso do colaborador. */
 export type CursoDoUsuario = {
@@ -241,17 +241,16 @@ function montarCurso(
   }
 }
 
-/** Atribuições que alcançam o colaborador: diretas, pelo setor ou pelas classes dele. */
+/** Atribuições que alcançam o colaborador: diretas ou pelas classes dele. */
 async function atribuicoesDoUsuario(usuarioId: string, cursoId?: string) {
   const usuario = await prisma.usuario.findUnique({
     where: { id: usuarioId },
-    select: { setorId: true, classes: { select: { classeId: true } } },
+    select: { classes: { select: { classeId: true } } },
   })
   if (!usuario) return []
 
   const classeIds = usuario.classes.map((item) => item.classeId)
   const alvos: Prisma.AtribuicaoWhereInput[] = [{ alvo: 'usuario', usuarioId }]
-  if (usuario.setorId != null) alvos.push({ alvo: 'setor', setorId: usuario.setorId })
   if (classeIds.length > 0) alvos.push({ alvo: 'classe', classeId: { in: classeIds } })
 
   return prisma.atribuicao.findMany({

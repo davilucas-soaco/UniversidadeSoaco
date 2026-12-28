@@ -61,14 +61,14 @@ function LessonView({ course: initialCourse }: { course: Course }) {
   const navigate = useNavigate()
   const preview = isStudentPreview(useLocation().search)
   const { showToast } = useFeedback()
-  const { reload: reloadCatalog, courses: catalogCourses } = useCatalog()
+  const { reload: reloadCatalog } = useCatalog()
   const { trails } = useTrails()
   const user = useSessionUser()
   // Depois de concluir uma etapa, a API devolve o curso atualizado (progresso e etapas concluídas).
   const [updatedCourse, setUpdatedCourse] = useState<Course | null>(null)
   const course = updatedCourse ?? initialCourse
   const [justCompleted, setJustCompleted] = useState(false)
-  const nextStep = useMemo(() => nextStepAfter(course.id, trails, catalogCourses), [course.id, trails, catalogCourses])
+  const nextStep = useMemo(() => nextStepAfter(course.id, trails), [course.id, trails])
   const currentTrail = nextStep.trail
   const staged = Boolean(course.stages?.length)
   const sequential = staged && Boolean(course.sequential)

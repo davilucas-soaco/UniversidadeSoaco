@@ -62,7 +62,7 @@ const emptyForm: FormState = {
   points: '10',
   sequential: false,
   certificate: true,
-  audience: { userIds: [], sectorIds: [], classIds: [] },
+  audience: { userIds: [], classIds: [] },
   mandatory: false,
   dueBusinessDays: '',
 }
@@ -78,7 +78,6 @@ function formFromCourse(course: AdminCourse): FormState {
     certificate: course.certificate,
     audience: {
       userIds: course.audience.users.map((item) => item.id),
-      sectorIds: course.audience.sectors.map((item) => item.id),
       classIds: course.audience.classes.map((item) => item.id),
     },
     mandatory: course.mandatory,
@@ -141,7 +140,6 @@ export function CourseCreatePage() {
               ...nextForm,
               audience: {
                 userIds: [...nextForm.audience.userIds],
-                sectorIds: [...nextForm.audience.sectorIds],
                 classIds: [...nextForm.audience.classIds],
               },
             },

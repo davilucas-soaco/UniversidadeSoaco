@@ -10,25 +10,20 @@ const PAUSA_ENTRE_ENVIOS_MS = 400
 
 const chaveDisparo = (cursoId: string, usuarioId: string) => `${CATEGORIA}:${cursoId}:${usuarioId}`
 
-/** Colaboradores ativos que recebem o curso (direto, pelo setor ou pela classe). */
+/** Colaboradores ativos que recebem o curso (direto ou pela classe). */
 export async function destinatariosDoCurso(cursoId: string) {
   const atribuicoes = await prisma.atribuicao.findMany({
     where: { cursoId },
-    select: { usuarioId: true, setorId: true, classeId: true },
+    select: { usuarioId: true, classeId: true },
   })
   const usuarioIds = atribuicoes.flatMap((item) => (item.usuarioId ? [item.usuarioId] : []))
-  const setorIds = atribuicoes.flatMap((item) => (item.setorId ? [item.setorId] : []))
   const classeIds = atribuicoes.flatMap((item) => (item.classeId ? [item.classeId] : []))
-  if (usuarioIds.length + setorIds.length + classeIds.length === 0) return new Set<string>()
+  if (usuarioIds.length + classeIds.length === 0) return new Set<string>()
 
   const usuarios = await prisma.usuario.findMany({
     where: {
       ativo: true,
-      OR: [
-        { id: { in: usuarioIds } },
-        { setorId: { in: setorIds } },
-        { classes: { some: { classeId: { in: classeIds } } } },
-      ],
+      OR: [{ id: { in: usuarioIds } }, { classes: { some: { classeId: { in: classeIds } } } }],
     },
     select: { id: true },
   })
@@ -39,20 +34,32 @@ export async function destinatariosDoCurso(cursoId: string) {
 export async function cursosDoUsuario(usuarioId: string) {
   const usuario = await prisma.usuario.findUnique({
     where: { id: usuarioId },
-    select: { ativo: true, setorId: true, classes: { select: { classeId: true } } },
+    select: { ativo: true, classes: { select: { classeId: true } } },
   })
   if (!usuario?.ativo) return new Set<string>()
   const atribuicoes = await prisma.atribuicao.findMany({
     where: {
-      OR: [
-        { usuarioId },
-        ...(usuario.setorId ? [{ setorId: usuario.setorId }] : []),
-        { classeId: { in: usuario.classes.map((item) => item.classeId) } },
-      ],
+      OR: [{ usuarioId }, { classeId: { in: usuario.classes.map((item) => item.classeId) } }],
     },
     select: { cursoId: true },
   })
   return new Set(atribuicoes.map((item) => item.cursoId))
+}
+
+/** Trilhas que chegam ao colaborador (vazio se ele estiver inativo). */
+export async function trilhasDoUsuario(usuarioId: string) {
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { ativo: true, classes: { select: { classeId: true } } },
+  })
+  if (!usuario?.ativo) return new Set<string>()
+  const alvos = await prisma.trilhaAlvo.findMany({
+    where: {
+      OR: [{ usuarioId }, { classeId: { in: usuario.classes.map((item) => item.classeId) } }],
+    },
+    select: { trilhaId: true },
+  })
+  return new Set(alvos.map((item) => item.trilhaId))
 }
 
 /**
@@ -86,17 +93,14 @@ export async function dadosEmailCurso(cursoId: string, usuarioId: string) {
     }),
     prisma.usuario.findUnique({
       where: { id: usuarioId },
-      select: { nome: true, email: true, setorId: true, classes: { select: { classeId: true } } },
+      select: { nome: true, email: true, classes: { select: { classeId: true } } },
     }),
   ])
   if (!curso || !usuario) return null
 
   const classes = new Set(usuario.classes.map((item) => item.classeId))
   const doUsuario = curso.atribuicoes.filter(
-    (item) =>
-      item.usuarioId === usuarioId ||
-      (item.setorId !== null && item.setorId === usuario.setorId) ||
-      (item.classeId !== null && classes.has(item.classeId)),
+    (item) => item.usuarioId === usuarioId || (item.classeId !== null && classes.has(item.classeId)),
   )
   const obrigatorias = doUsuario.filter((item) => item.obrigatorio)
   const comPrazo = obrigatorias
@@ -147,25 +151,20 @@ const pausa = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const CATEGORIA_TRILHA = 'trilha-atribuida'
 
-/** Colaboradores ativos que recebem a trilha (direto, pelo setor ou pela classe). */
+/** Colaboradores ativos que recebem a trilha (direto ou pela classe). */
 export async function destinatariosDaTrilha(trilhaId: string) {
   const alvos = await prisma.trilhaAlvo.findMany({
     where: { trilhaId },
-    select: { usuarioId: true, setorId: true, classeId: true },
+    select: { usuarioId: true, classeId: true },
   })
   const usuarioIds = alvos.flatMap((item) => (item.usuarioId ? [item.usuarioId] : []))
-  const setorIds = alvos.flatMap((item) => (item.setorId ? [item.setorId] : []))
   const classeIds = alvos.flatMap((item) => (item.classeId ? [item.classeId] : []))
-  if (usuarioIds.length + setorIds.length + classeIds.length === 0) return new Set<string>()
+  if (usuarioIds.length + classeIds.length === 0) return new Set<string>()
 
   const usuarios = await prisma.usuario.findMany({
     where: {
       ativo: true,
-      OR: [
-        { id: { in: usuarioIds } },
-        { setorId: { in: setorIds } },
-        { classes: { some: { classeId: { in: classeIds } } } },
-      ],
+      OR: [{ id: { in: usuarioIds } }, { classes: { some: { classeId: { in: classeIds } } } }],
     },
     select: { id: true },
   })
@@ -203,6 +202,11 @@ async function enviarAvisoTrilha(trilhaId: string, usuarioId: string) {
       data: { categoria: CATEGORIA_TRILHA, chave, destinatarios: usuario.email, assunto },
     })
   }
+}
+
+/** Avisa o colaborador das trilhas que passaram a chegar até ele. */
+export function avisarNovasTrilhasDoUsuario(usuarioId: string, trilhaIds: string[]) {
+  for (const trilhaId of trilhaIds) avisarNovosDestinatariosTrilha(trilhaId, [usuarioId])
 }
 
 /** Avisa, em segundo plano, quem passou a receber a trilha (um e-mail por trilha, nunca repetido). */

@@ -85,22 +85,9 @@ type AtribuicaoSeed = {
   obrigatorio?: boolean
   prazo?: string
   criadoEm?: Date
-} & ({ setor: string } | { classe: string } | { usuario: ChaveUsuario })
+} & ({ classe: string } | { usuario: ChaveUsuario })
 
 const atribuicoes: AtribuicaoSeed[] = [
-  // Por setor
-  { setor: 'Administrativo', curso: 'curso-excel' },
-  { setor: 'Administrativo', curso: 'curso-compras' },
-  { setor: 'Administrativo', curso: 'curso-comunicacao' },
-  { setor: 'Administrativo', curso: 'curso-atendimento' },
-  { setor: 'Produção', curso: 'curso-processos', obrigatorio: true, prazo: '2026-11-12' },
-  { setor: 'Compras', curso: 'curso-compras' },
-  { setor: 'Recursos Humanos', curso: 'curso-atendimento' },
-  { setor: 'Recursos Humanos', curso: 'curso-comunicacao' },
-  { setor: 'Logística', curso: 'curso-logistica' },
-  { setor: 'Financeiro', curso: 'curso-excel' },
-  { setor: 'Tecnologia', curso: 'curso-lgpd', obrigatorio: true, prazo: '2026-11-20' },
-  { setor: 'Tecnologia', curso: 'curso-excel' },
   // Por classe
   { classe: 'Integração de novos colaboradores', curso: 'curso-integracao' },
   { classe: 'Integração de novos colaboradores', curso: 'curso-cultura' },
@@ -109,8 +96,24 @@ const atribuicoes: AtribuicaoSeed[] = [
   { classe: 'Segurança Industrial', curso: 'curso-primeiros-socorros' },
   { classe: 'Segurança Industrial', curso: 'curso-incendio' },
   // Individuais
+  { usuario: 'davi', curso: 'curso-excel' },
+  { usuario: 'davi', curso: 'curso-compras' },
+  { usuario: 'davi', curso: 'curso-comunicacao' },
+  { usuario: 'davi', curso: 'curso-atendimento' },
   { usuario: 'davi', curso: 'curso-processos', obrigatorio: true, prazo: '2026-11-12', criadoEm: new Date(agora.getTime() - 4 * DIA_MS) },
   { usuario: 'davi', curso: 'curso-lgpd', obrigatorio: true, prazo: '2026-11-20' },
+  { usuario: 'mariana', curso: 'curso-processos', obrigatorio: true, prazo: '2026-11-12' },
+  { usuario: 'rafael', curso: 'curso-compras' },
+  { usuario: 'camila', curso: 'curso-atendimento' },
+  { usuario: 'camila', curso: 'curso-comunicacao' },
+  { usuario: 'thiago', curso: 'curso-logistica' },
+  { usuario: 'beatriz', curso: 'curso-excel' },
+  { usuario: 'lucas', curso: 'curso-lgpd', obrigatorio: true, prazo: '2026-11-20' },
+  { usuario: 'lucas', curso: 'curso-excel' },
+  { usuario: 'admin', curso: 'curso-excel' },
+  { usuario: 'admin', curso: 'curso-compras' },
+  { usuario: 'admin', curso: 'curso-comunicacao' },
+  { usuario: 'admin', curso: 'curso-atendimento' },
 ]
 
 /** Início, último acesso e conclusão dos cursos do Davi. */
@@ -255,11 +258,9 @@ async function main() {
         prazo: item.prazo,
         criadoEm: item.criadoEm ?? DATA_BASE_ATRIBUICAO,
         atribuidoPorId: adminId,
-        ...('setor' in item
-          ? { alvo: 'setor', setorId: setorId.get(item.setor)! }
-          : 'classe' in item
-            ? { alvo: 'classe', classeId: classeId.get(item.classe)! }
-            : { alvo: 'usuario', usuarioId: usuarioId.get(item.usuario)! }),
+        ...('classe' in item
+          ? { alvo: 'classe', classeId: classeId.get(item.classe)! }
+          : { alvo: 'usuario', usuarioId: usuarioId.get(item.usuario)! }),
       },
     })
   }
@@ -358,11 +359,13 @@ async function main() {
   for (const pessoa of usuarios) {
     if (pessoa.chave === 'davi' || pessoa.chave === 'admin') continue
     const id = usuarioId.get(pessoa.chave)!
-    const doSetor = atribuicoes.filter((item) => 'setor' in item && item.setor === pessoa.setor).map((item) => item.curso)
+    const individuais = atribuicoes
+      .filter((item) => 'usuario' in item && item.usuario === pessoa.chave)
+      .map((item) => item.curso)
     const daClasse = atribuicoes
       .filter((item) => 'classe' in item && classes.some((c) => c.nome === item.classe && c.membros.includes(pessoa.chave)))
       .map((item) => item.curso)
-    for (const cursoId of [...new Set([...doSetor, ...daClasse])]) {
+    for (const cursoId of [...new Set([...individuais, ...daClasse])]) {
       await prisma.matricula.create({
         data: {
           usuarioId: id,

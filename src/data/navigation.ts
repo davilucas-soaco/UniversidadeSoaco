@@ -73,6 +73,6 @@ export const pageMeta: Record<string, { title: string; subtitle: string }> = {
   },
   '/admin/configuracoes': {
     title: 'Configurações',
-    subtitle: 'Cadastre os setores e as classes usados na atribuição de cursos.',
+    subtitle: 'Cadastre os setores, as classes usadas na destinação de cursos e as categorias.',
   },
 }

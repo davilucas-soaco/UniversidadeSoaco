@@ -9,7 +9,7 @@ import type { Course } from '@/types'
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 type CatalogContextValue = {
-  /** Cursos destinados ao usuário logado (por ele, pelo setor ou pelas classes). */
+  /** Cursos destinados ao usuário logado (direto ou pelas classes). */
   courses: Course[]
   status: LoadStatus
   error: string | null

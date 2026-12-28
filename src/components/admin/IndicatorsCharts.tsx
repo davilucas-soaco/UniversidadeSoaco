@@ -61,30 +61,30 @@ export function IndicatorsCharts({ data }: { data: AdminIndicators }) {
         <h2 className="font-display text-base font-semibold text-ink">Distribuição atual</h2>
         <p className="mt-1 text-xs text-muted">{total} {total === 1 ? 'destinação' : 'destinações'} no recorte</p>
 
-        <div
-          className="mt-6 flex h-3 w-full overflow-hidden rounded-full bg-fill"
-          role="img"
-          aria-label={statusData.map((item) => `${item.name}: ${item.value}`).join(', ')}
-        >
-          {statusData.map((item) =>
-            item.value > 0 ? (
-              <span
-                key={item.name}
-                className="h-full first:rounded-l-full last:rounded-r-full"
-                style={{ width: `${(item.value / Math.max(1, total)) * 100}%`, background: item.color }}
-              />
-            ) : null,
-          )}
-        </div>
-
-        <div className="mt-5 space-y-3">
+        <div className="mt-6 space-y-4">
           {statusData.map((item) => (
-            <div key={item.name} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: item.color }} />
-              <span className="text-muted">{item.name}</span>
-              <span className="font-display font-semibold text-ink">
-                {item.value} <span className="font-normal text-muted">· {item.percentage}%</span>
-              </span>
+            <div key={item.name}>
+              <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: item.color }} />
+                  <span className="truncate text-muted">{item.name}</span>
+                </span>
+                <span className="shrink-0 font-display font-semibold text-ink">
+                  {item.value} <span className="font-normal text-muted">· {item.percentage}%</span>
+                </span>
+              </div>
+              <div
+                className="h-2.5 w-full overflow-hidden rounded-full bg-fill"
+                role="progressbar"
+                aria-label={`${item.name}: ${item.value} de ${total}, ${item.percentage}%`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={item.percentage}
+              >
+                {item.percentage > 0 ? (
+                  <div className="h-full rounded-full" style={{ width: `${item.percentage}%`, background: item.color }} />
+                ) : null}
+              </div>
             </div>
           ))}
         </div>

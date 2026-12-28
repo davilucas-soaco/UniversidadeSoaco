@@ -7,6 +7,7 @@ import {
   FileStack,
   GripVertical,
   Layers,
+  Lock,
   PlayCircle,
   Plus,
 } from 'lucide-react'
@@ -103,9 +104,13 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
     setOver(null)
   }
 
-  const dragProps = (key: string) => ({
+  const dragProps = (key: string, ignoreSelector?: string) => ({
     draggable: !readOnly,
     onDragStart: (event: DragEvent) => {
+      if (ignoreSelector && (event.target as HTMLElement).closest(ignoreSelector)) {
+        event.preventDefault()
+        return
+      }
       event.stopPropagation()
       event.dataTransfer.effectAllowed = 'move'
       event.dataTransfer.setData('text/plain', key)
@@ -176,6 +181,42 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
     )
   }
 
+  /** Soltar sobre a metade de cima coloca antes da subetapa; na de baixo, depois. */
+  const childRowDrop = (parentKey: string, childKey: string, nextKey: string | null) => {
+    const targetFor = (event: DragEvent): StageDropTarget => {
+      const rect = event.currentTarget.getBoundingClientRect()
+      const before = event.clientY < rect.top + rect.height / 2
+      return { type: 'gap', parentKey, beforeKey: before ? childKey : nextKey }
+    }
+
+    return {
+      onDragOver: (event: DragEvent) => {
+        const target = targetFor(event)
+        if (readOnly || !dragKey || !canDrop(stages, dragKey, target)) return
+        event.preventDefault()
+        event.stopPropagation()
+        event.dataTransfer.dropEffect = 'move'
+        if (!isSameDropTarget(over, target)) setOver(target)
+      },
+      onDragLeave: (event: DragEvent) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        setOver((current) => {
+          if (!current || current.type !== 'gap' || current.parentKey !== parentKey) return current
+          if (current.beforeKey === childKey || current.beforeKey === nextKey) return null
+          return current
+        })
+      },
+      onDrop: (event: DragEvent) => {
+        const target = targetFor(event)
+        if (readOnly || !dragKey || !canDrop(stages, dragKey, target)) return
+        event.preventDefault()
+        event.stopPropagation()
+        onMove(dragKey, target)
+        endDrag()
+      },
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start overflow-x-auto px-4 pt-1 pb-3">
@@ -189,12 +230,20 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
             <Fragment key={stage.key}>
               {connector(stage.key, index)}
               <div
-                {...dragProps(stage.key)}
+                {...dragProps(stage.key, '[data-substage]')}
                 {...dropProps(into)}
                 className={cn(
-                  'relative w-72 shrink-0 rounded-2xl border bg-elevated shadow-sm transition',
-                  readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
-                  selected ? 'border-accent ring-2 ring-accent/30' : 'border-line hover:border-accent/40',
+                  'relative w-72 shrink-0 rounded-2xl border transition',
+                  readOnly
+                    ? 'cursor-default bg-fill shadow-none'
+                    : 'cursor-grab bg-elevated shadow-sm active:cursor-grabbing',
+                  selected
+                    ? readOnly
+                      ? 'border-muted/50'
+                      : 'border-accent ring-2 ring-accent/30'
+                    : readOnly
+                      ? 'border-line'
+                      : 'border-line hover:border-accent/40',
                   dragKey === stage.key && 'opacity-40',
                   intoActive && 'border-dashed border-accent ring-4 ring-accent/20',
                 )}
@@ -210,7 +259,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 font-display text-[10px] font-semibold tracking-widest text-muted uppercase">
-                      <GripVertical size={13} className="text-muted/70" />
+                      {readOnly ? <Lock size={12} className="text-muted/80" /> : <GripVertical size={13} className="text-muted/70" />}
                       Etapa {index + 1}
                     </span>
                     <StatusBadge ready={group ? groupReady(stage) : !stageIssue(stage)} />
@@ -234,39 +283,65 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
 
                 {group ? (
                   <ul className="flex flex-col gap-1.5 border-t border-line px-2 py-2">
-                    {stage.children.map((child, childIndex) => (
-                      <Fragment key={child.key}>
-                        {childGap(stage.key, child.key)}
-                        <li
-                          {...dragProps(child.key)}
-                          className={cn(readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing', dragKey === child.key && 'opacity-40')}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onSelect(child.key)}
-                            aria-pressed={selectedKey === child.key}
+                    {stage.children.map((child, childIndex) => {
+                      const nextKey = stage.children[childIndex + 1]?.key ?? null
+                      const dropBefore = isOver({ type: 'gap', parentKey: stage.key, beforeKey: child.key })
+                      const dropAfter =
+                        childIndex === stage.children.length - 1 &&
+                        isOver({ type: 'gap', parentKey: stage.key, beforeKey: null })
+
+                      return (
+                        <Fragment key={child.key}>
+                          {childGap(stage.key, child.key)}
+                          <li
+                            data-substage=""
+                            {...dragProps(child.key)}
+                            {...childRowDrop(stage.key, child.key, nextKey)}
                             className={cn(
-                              'flex w-full items-center gap-2 rounded-lg border px-2 py-2 text-left transition',
-                              selectedKey === child.key
-                                ? 'border-accent/60 bg-accent/10'
-                                : 'border-line bg-surface hover:border-accent/40',
+                              'relative',
+                              readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
+                              dragKey === child.key && 'opacity-40',
                             )}
                           >
-                            <StageGlyph stage={child} size="sm" />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-display text-xs font-semibold text-ink">
-                                <span className="text-muted">
-                                  {index + 1}.{childIndex + 1}
-                                </span>{' '}
-                                {child.title.trim() || <span className="font-normal text-muted italic">Sem nome</span>}
+                            {dropBefore ? (
+                              <span className="pointer-events-none absolute inset-x-1 -top-1 z-10 h-1 rounded-full bg-accent" />
+                            ) : null}
+                            {dropAfter ? (
+                              <span className="pointer-events-none absolute inset-x-1 -bottom-1 z-10 h-1 rounded-full bg-accent" />
+                            ) : null}
+                            <button
+                              type="button"
+                              draggable={!readOnly}
+                              onClick={() => onSelect(child.key)}
+                              aria-pressed={selectedKey === child.key}
+                              className={cn(
+                                'flex w-full items-center gap-2 rounded-lg border px-2 py-2 text-left transition',
+                                readOnly
+                                  ? selectedKey === child.key
+                                    ? 'border-muted/50 bg-surface'
+                                    : 'border-line/80 bg-surface/80'
+                                  : selectedKey === child.key
+                                    ? 'border-accent/60 bg-accent/10'
+                                    : 'border-line bg-surface hover:border-accent/40',
+                              )}
+                            >
+                              {readOnly ? <Lock size={12} className="shrink-0 text-muted/70" /> : <GripVertical size={13} className="shrink-0 text-muted/70" />}
+                              <StageGlyph stage={child} size="sm" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-display text-xs font-semibold text-ink">
+                                  <span className="text-muted">
+                                    {index + 1}.{childIndex + 1}
+                                  </span>{' '}
+                                  {child.title.trim() || <span className="font-normal text-muted italic">Sem nome</span>}
+                                </span>
+                                <span className="block truncate text-[10px] text-muted">{contentLabel(child, examTitles)}</span>
                               </span>
-                              <span className="block truncate text-[10px] text-muted">{contentLabel(child, examTitles)}</span>
-                            </span>
-                            {stageIssue(child) ? <CircleAlert size={13} className="shrink-0 text-amber-500" /> : null}
-                          </button>
-                        </li>
-                      </Fragment>
-                    ))}
+                              {stageIssue(child) ? <CircleAlert size={13} className="shrink-0 text-amber-500" /> : null}
+                            </button>
+                          </li>
+                        </Fragment>
+                      )
+                    })}
                     {childGap(stage.key, null)}
                   </ul>
                 ) : null}
@@ -294,11 +369,11 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
         )}
       </div>
 
-      {readOnly ? null : (
-        <p className="px-6 text-[11px] text-muted">
-          Arraste uma etapa sobre outra para torná-la subetapa. Solte entre as etapas para mudar a ordem.
-        </p>
-      )}
+      <p className="px-6 text-[11px] text-muted">
+        {readOnly
+          ? 'Etapas e subetapas bloqueadas para consulta. Clique em Editar para alterar.'
+          : 'Arraste as etapas para reordenar. Solte uma etapa sobre outra para torná-la subetapa. Arraste as subetapas para mudar a ordem ou levá-las a outra etapa.'}
+      </p>
     </div>
   )
 }

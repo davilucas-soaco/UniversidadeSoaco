@@ -30,7 +30,7 @@ export function AssignAudienceDialog({
 }) {
   const [options, setOptions] = useState<CourseAudienceOptions | null>(null)
   const [optionsError, setOptionsError] = useState<string | null>(null)
-  const [audience, setAudience] = useState<AudienceSelection>({ userIds: [], sectorIds: [], classIds: [] })
+  const [audience, setAudience] = useState<AudienceSelection>({ userIds: [], classIds: [] })
   const [mandatory, setMandatory] = useState(false)
   const [dueBusinessDays, setDueBusinessDays] = useState('')
   const [saving, setSaving] = useState(false)
