@@ -1,6 +1,6 @@
-import { Outlet } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { Header } from '@/components/layout/Header'
+import { PageTransition } from '@/components/layout/PageTransition'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { OnboardingTour } from '@/components/onboarding/OnboardingTour'
 import { Button } from '@/components/ui/Button'
@@ -40,7 +40,7 @@ function DataGate() {
     )
   }
 
-  return <Outlet />
+  return <PageTransition />
 }
 
 export function AppLayout() {

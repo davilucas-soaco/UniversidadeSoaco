@@ -40,7 +40,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'soaco-press inline-flex items-center justify-center rounded-lg font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50',
+        'soaco-press inline-flex items-center justify-center rounded-lg font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-70',
         variants[variant],
         sizes[size],
         className,

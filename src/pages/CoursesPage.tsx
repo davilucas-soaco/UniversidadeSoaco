@@ -1,12 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
   ArrowUpDown,
   Award,
   BadgeCheck,
   BookOpen,
-  CalendarClock,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -19,18 +18,18 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react'
-import { CertificatesListModal } from '@/components/certificates/CertificatesListModal'
 import { useCourseOpener } from '@/components/certificates/useCourseOpener'
 import { CourseCard } from '@/components/content/CourseCard'
 import { TrailCard } from '@/components/content/TrailCard'
+import { CourseKpiOriginModal, type CourseKpiKey } from '@/components/courses/CourseKpiOriginModal'
 import { useCatalog, useCourseSummary } from '@/context/CatalogContext'
 import { instructorById } from '@/data/instructors'
 import { useTrails } from '@/hooks/useTrails'
-import { dueLabel, formatMinutes, formatNumber } from '@/lib/format'
+import { formatMinutes, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import type { CourseStatus } from '@/types'
 
-type Filter = 'todos' | Exclude<CourseStatus, 'pendente'>
+type Filter = 'todos' | CourseStatus
 type SortKey = 'recentes' | 'progresso' | 'duracao' | 'pontuacao'
 type ViewMode = 'grid' | 'list'
 
@@ -71,19 +70,26 @@ function SectionHeader({ icon, title, subtitle, count }: { icon: ReactNode; titl
 
 export function CoursesPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const busca = params.get('busca') ?? ''
   const { courses } = useCatalog()
   const summary = useCourseSummary()
   const courseCategories = useMemo(
     () => Array.from(new Set(courses.map((course) => course.category))).sort((a, b) => a.localeCompare(b, 'pt-BR')),
     [courses],
   )
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(busca)
+
+  useEffect(() => {
+    setQuery(busca)
+    setPage(1)
+  }, [busca])
   const [filter, setFilter] = useState<Filter>('todos')
   const [category, setCategory] = useState('Todas')
   const [sort, setSort] = useState<SortKey>('recentes')
   const [view, setView] = useState<ViewMode>('grid')
   const [requestedPage, setPage] = useState(1)
-  const [certificatesOpen, setCertificatesOpen] = useState(false)
+  const [openKpi, setOpenKpi] = useState<CourseKpiKey | null>(null)
   const { openCourse, element: courseOpener } = useCourseOpener()
   const { trails } = useTrails()
   const certificatesCount = courses.filter((course) => course.certificate?.code).length
@@ -92,6 +98,7 @@ export function CoursesPage() {
     () => ({
       todos: courses.length,
       em_andamento: courses.filter((c) => c.status === 'em_andamento').length,
+      pendente: courses.filter((c) => c.status === 'pendente').length,
       concluido: courses.filter((c) => c.status === 'concluido').length,
     }),
     [courses],
@@ -143,18 +150,20 @@ export function CoursesPage() {
   }
 
   const inProgress = summary.inProgress
+  const notStarted = summary.pending
   const remainingMinutes = Math.round(
     inProgress.reduce((sum, c) => sum + c.durationHours * 60 * (1 - c.progress / 100), 0),
   )
+  const notStartedMinutes = Math.round(notStarted.reduce((sum, c) => sum + c.durationHours * 60, 0))
   const inProgressAverage = Math.round(
     inProgress.reduce((sum, c) => sum + c.progress, 0) / Math.max(1, inProgress.length),
   )
-  const nextDeadline = summary.deadlines[0]
   const annualPercent = summary.goalPercent
 
   const tabs: { value: Filter; label: string }[] = [
     { value: 'todos', label: `Todos (${counts.todos})` },
     { value: 'em_andamento', label: `Em andamento (${counts.em_andamento})` },
+    { value: 'pendente', label: `Não iniciados (${counts.pendente})` },
     { value: 'concluido', label: `Concluídos (${counts.concluido})` },
   ]
 
@@ -184,8 +193,13 @@ export function CoursesPage() {
         </div>
       </div>
 
-      <div data-tour="courses-kpis" className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-elevated p-4 shadow-lg transition-all hover:border-accent/40">
+      <div data-tour="courses-kpis" className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => setOpenKpi('em_andamento')}
+          aria-label="Ver origem de Em andamento"
+          className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-elevated p-4 text-left shadow-lg transition-all hover:border-accent/40"
+        >
           <div className="mb-3 flex items-center justify-between">
             <span className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">Em andamento</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-fill text-accent">
@@ -195,7 +209,7 @@ export function CoursesPage() {
           <div>
             <div className="flex items-baseline gap-2">
               <span className="font-display text-2xl leading-8 font-bold text-ink">{inProgress.length}</span>
-              <span className="text-xs text-muted">ativos</span>
+              <span className="text-xs text-muted">iniciados</span>
             </div>
             <p className="mt-1 flex items-center gap-1 text-xs font-medium text-accent">
               <Clock3 size={14} />~{formatMinutes(remainingMinutes)} restantes
@@ -204,9 +218,40 @@ export function CoursesPage() {
           <div className="absolute right-0 bottom-0 left-0 h-1 bg-canvas">
             <div className="h-full rounded-full bg-accent" style={{ width: `${inProgressAverage}%` }} />
           </div>
-        </div>
+        </button>
 
-        <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-elevated p-4 shadow-lg transition-all hover:border-accent-2/40">
+        <button
+          type="button"
+          onClick={() => setOpenKpi('nao_iniciados')}
+          aria-label="Ver origem de Não iniciados"
+          className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-elevated p-4 text-left shadow-lg transition-all hover:border-accent/40"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <span className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">Não iniciados</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-fill text-accent">
+              <BookOpen size={18} />
+            </div>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="font-display text-2xl leading-8 font-bold text-ink">{notStarted.length}</span>
+              <span className="text-xs text-muted">destinados</span>
+            </div>
+            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-accent">
+              <Clock3 size={14} />~{formatMinutes(notStartedMinutes)} para começar
+            </p>
+          </div>
+          <div className="absolute right-0 bottom-0 left-0 h-1 bg-canvas">
+            <div className="h-full w-full rounded-full bg-accent/40" />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setOpenKpi('certificados')}
+          aria-label="Ver origem de Certificados"
+          className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-elevated p-4 text-left shadow-lg transition-all hover:border-accent-2/40"
+        >
           <div className="mb-3 flex items-center justify-between">
             <span className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">Certificados</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-accent-2/30 bg-accent-2/15 text-accent-2">
@@ -218,50 +263,21 @@ export function CoursesPage() {
               <span className="font-display text-2xl leading-8 font-bold text-ink">{certificatesCount}</span>
               <span className="text-xs text-muted">emitidos</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setCertificatesOpen(true)}
-              className="mt-1 flex items-center gap-1 font-display text-xs font-medium text-accent-2 hover:underline"
-            >
-              Ver todos <ArrowRight size={14} />
-            </button>
+            <span className="mt-1 flex items-center gap-1 font-display text-xs font-medium text-accent-2">
+              Ver origem <ArrowRight size={14} />
+            </span>
           </div>
           <div className="absolute right-0 bottom-0 left-0 h-1 bg-canvas">
             <div className="h-full w-full rounded-full bg-accent-2" />
           </div>
-        </div>
+        </button>
 
-        {nextDeadline ? (
-          <button
-            type="button"
-            onClick={() => navigate(`/aula/${nextDeadline.id}`)}
-            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-danger/25 bg-danger/5 p-4 text-left shadow-lg transition-all hover:border-danger/50"
-          >
-            <div className="mb-3 flex w-full items-center justify-between">
-              <span className="font-display text-[11px] font-bold tracking-wider text-[#ff6b6b] uppercase">Urgente</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#ff6b6b]/40 bg-[#401115] text-[#ff6b6b]">
-                <CalendarClock size={18} />
-              </div>
-            </div>
-            <div>
-              <span className="line-clamp-1 font-display text-xl leading-7 font-bold text-[#ff6b6b]">{nextDeadline.title}</span>
-              <p className="mt-1 flex items-center gap-1 text-xs font-medium text-accent">
-                <Timer size={14} className="text-[#ff6b6b]" />
-                {dueLabel(nextDeadline.dueDate!)}
-              </p>
-            </div>
-            <div className="absolute right-0 bottom-0 left-0 h-1 bg-canvas">
-              <div className="h-full w-11/12 rounded-full bg-gradient-to-r from-[#ff6b6b] to-accent" />
-            </div>
-          </button>
-        ) : (
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-elevated p-4 shadow-lg">
-            <span className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">Prazos</span>
-            <span className="font-display text-xl font-bold text-ink">Tudo em dia</span>
-          </div>
-        )}
-
-        <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-elevated p-4 shadow-lg transition-all hover:border-accent/40">
+        <button
+          type="button"
+          onClick={() => setOpenKpi('meta')}
+          aria-label="Ver origem de Meta anual"
+          className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-elevated p-4 text-left shadow-lg transition-all hover:border-accent/40"
+        >
           <div className="mb-3 flex items-center justify-between">
             <span className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">Meta anual</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-fill text-accent">
@@ -282,7 +298,7 @@ export function CoursesPage() {
           <div className="absolute right-0 bottom-0 left-0 h-1 bg-canvas">
             <div className="h-full rounded-full bg-accent" style={{ width: `${annualPercent}%` }} />
           </div>
-        </div>
+        </button>
       </div>
 
       {trails.length > 0 ? (
@@ -317,7 +333,7 @@ export function CoursesPage() {
                 value={query}
                 onChange={(event) => changeQuery(event.target.value)}
                 placeholder="Buscar curso, categoria ou instrutor..."
-                className="w-full bg-transparent text-xs text-ink placeholder:text-muted/60 focus:outline-none"
+                className="w-full bg-transparent text-xs text-ink placeholder:text-muted focus:outline-none"
               />
               {query ? (
                 <button type="button" aria-label="Limpar busca" onClick={() => changeQuery('')} className="text-muted hover:text-ink">
@@ -418,7 +434,7 @@ export function CoursesPage() {
               aria-label="Página anterior"
               disabled={page === 1}
               onClick={() => setPage((value) => Math.max(1, value - 1))}
-              className="rounded-xl border border-line bg-fill p-2 text-muted transition-colors hover:text-ink disabled:opacity-30"
+              className="rounded-xl border border-line bg-fill p-2 text-muted transition-colors hover:text-ink disabled:opacity-70"
             >
               <ChevronLeft size={18} />
             </button>
@@ -442,7 +458,7 @@ export function CoursesPage() {
               aria-label="Próxima página"
               disabled={page === totalPages}
               onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-              className="rounded-xl border border-line bg-fill p-2 text-ink transition-colors hover:border-accent/40 disabled:opacity-30"
+              className="rounded-xl border border-line bg-fill p-2 text-ink transition-colors hover:border-accent/40 disabled:opacity-70"
             >
               <ChevronRight size={18} />
             </button>
@@ -450,7 +466,13 @@ export function CoursesPage() {
         </div>
       </section>
 
-      <CertificatesListModal open={certificatesOpen} courses={courses} onClose={() => setCertificatesOpen(false)} />
+      <CourseKpiOriginModal
+        card={openKpi}
+        courses={courses}
+        summary={summary}
+        onClose={() => setOpenKpi(null)}
+        onOpenCourse={openCourse}
+      />
       {courseOpener}
     </div>
   )

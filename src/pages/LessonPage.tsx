@@ -262,9 +262,9 @@ function LessonView({ course: initialCourse }: { course: Course }) {
             <GraduationCap size={16} className="text-accent" />
             <span>Meus Cursos</span>
           </Link>
-          <span className="text-muted/60">/</span>
+          <span className="text-muted">/</span>
           <span className="max-w-[240px] truncate text-ink/80">{course.title}</span>
-          <span className="text-muted/60">/</span>
+          <span className="text-muted">/</span>
           <span className="font-semibold text-ink">
             {staged ? `Etapa ${stageLabel}` : `Módulo ${currentModuleIndex + 1}`}
           </span>

@@ -7,11 +7,12 @@ import { PillTabs } from '@/components/ui/PillTabs'
 import { useCatalog, useCourseSummary } from '@/context/CatalogContext'
 import type { CourseStatus } from '@/types'
 
-type Filter = 'todos' | Exclude<CourseStatus, 'pendente'>
+type Filter = 'todos' | CourseStatus
 
 const filters: { value: Filter; label: string }[] = [
   { value: 'todos', label: 'Todos' },
   { value: 'em_andamento', label: 'Em andamento' },
+  { value: 'pendente', label: 'Não iniciados' },
   { value: 'concluido', label: 'Concluídos' },
 ]
 

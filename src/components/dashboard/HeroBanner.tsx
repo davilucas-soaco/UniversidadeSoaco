@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom'
 import { Compass, Play } from 'lucide-react'
-import { useCourseSummary } from '@/context/CatalogContext'
 import { useOnboarding } from '@/context/OnboardingContext'
 import { useProfile } from '@/context/ProfileContext'
 import { MascotViewport } from './MascotViewport'
@@ -16,7 +15,6 @@ export function HeroBanner() {
   const navigate = useNavigate()
   const { start } = useOnboarding()
   const { firstName } = useProfile()
-  const nextCourse = useCourseSummary().inProgress[0]
 
   return (
     <section
@@ -59,11 +57,11 @@ export function HeroBanner() {
           <div className="mt-6 flex flex-wrap items-center gap-4 lg:mt-0 lg:flex-1 lg:items-end">
             <button
               type="button"
-              onClick={() => navigate(nextCourse ? `/aula/${nextCourse.id}` : '/conteudos')}
+              onClick={() => navigate('/conteudos')}
               className="soaco-press group flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-6 py-3 font-display text-sm font-semibold text-accent-ink shadow-lg shadow-accent/25 hover:bg-accent-strong hover:shadow-xl"
             >
               <Play size={18} fill="currentColor" className="transition-transform group-hover:scale-110" />
-              <span>Continuar curso</span>
+              <span>Começar estudos</span>
             </button>
             <button
               type="button"

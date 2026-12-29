@@ -99,7 +99,7 @@ export function Header() {
                     {!item.read ? <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--soaco-accent)]" /> : null}
                   </div>
                   <p className="mt-1 text-xs leading-5 text-muted">{item.description}</p>
-                  <p className="mt-1 text-[11px] text-muted/80">{item.time}</p>
+                  <p className="mt-1 text-[11px] text-muted">{item.time}</p>
                 </div>
               ))}
             </div>

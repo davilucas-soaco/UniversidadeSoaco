@@ -252,7 +252,7 @@ export function ExamEditorModal({
                           aria-label={`${action.label} ${index + 1}`}
                           onClick={action.onClick}
                           disabled={action.disabled}
-                          className="rounded-lg p-1.5 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-30"
+                          className="rounded-lg p-1.5 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-70"
                         >
                           {action.icon}
                         </button>
@@ -319,7 +319,7 @@ export function ExamEditorModal({
                           placeholder={`Opção ${optionIndex + 1}`}
                           aria-label={`Texto da opção ${optionIndex + 1} da pergunta ${index + 1}`}
                           maxLength={500}
-                          className="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink placeholder:text-muted/60 focus:outline-none"
+                          className="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink placeholder:text-muted focus:outline-none"
                         />
                         {option.correct ? (
                           <span className="hidden shrink-0 text-[11px] font-semibold text-success sm:inline">Correta</span>
@@ -335,7 +335,7 @@ export function ExamEditorModal({
                               options: item.options.filter((entry) => entry.key !== option.key),
                             }))
                           }
-                          className="rounded-lg p-1 text-muted transition hover:bg-fill hover:text-danger disabled:pointer-events-none disabled:opacity-30"
+                          className="rounded-lg p-1 text-muted transition hover:bg-fill hover:text-danger disabled:pointer-events-none disabled:opacity-70"
                         >
                           <X size={14} />
                         </button>

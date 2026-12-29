@@ -159,7 +159,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
         {active ? (
           <span className="absolute inset-y-1 w-1 rounded-full bg-accent shadow-[0_0_10px_var(--soaco-accent)]" />
         ) : !edge ? (
-          <ArrowRight size={18} className={cn(sequential ? 'text-accent' : 'text-muted/60')} />
+          <ArrowRight size={18} className={cn(sequential ? 'text-accent' : 'text-muted')} />
         ) : canReceive(target) ? (
           <span className="absolute inset-y-3 w-0.5 rounded-full bg-line" />
         ) : null}
@@ -259,7 +259,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 font-display text-[10px] font-semibold tracking-widest text-muted uppercase">
-                      {readOnly ? <Lock size={12} className="text-muted/80" /> : <GripVertical size={13} className="text-muted/70" />}
+                      {readOnly ? <Lock size={12} className="text-muted" /> : <GripVertical size={13} className="text-muted" />}
                       Etapa {index + 1}
                     </span>
                     <StatusBadge ready={group ? groupReady(stage) : !stageIssue(stage)} />
@@ -325,7 +325,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
                                     : 'border-line bg-surface hover:border-accent/40',
                               )}
                             >
-                              {readOnly ? <Lock size={12} className="shrink-0 text-muted/70" /> : <GripVertical size={13} className="shrink-0 text-muted/70" />}
+                              {readOnly ? <Lock size={12} className="shrink-0 text-muted" /> : <GripVertical size={13} className="shrink-0 text-muted" />}
                               <StageGlyph stage={child} size="sm" />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate font-display text-xs font-semibold text-ink">

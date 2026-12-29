@@ -2,9 +2,9 @@ import { cn } from '@/lib/cn'
 
 const palettes = [
   'bg-midnight text-ivory',
-  'bg-ocean text-ivory',
-  'bg-navy-ink text-golden',
-  'bg-steel text-ivory',
+  'bg-ocean text-midnight',
+  'bg-navy-ink text-ivory',
+  'bg-steel text-midnight',
   'bg-warm-sand text-midnight',
 ]
 

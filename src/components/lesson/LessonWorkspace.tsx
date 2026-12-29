@@ -154,7 +154,7 @@ export function LessonWorkspace({
               onChange={(event) => setNoteDraft(event.target.value)}
               placeholder="Registre um ponto importante desta aula..."
               rows={2}
-              className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted/70 focus:border-accent/60 focus:outline-none"
+              className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted focus:border-accent/60 focus:outline-none"
             />
             <div className="mt-3 flex justify-end">
               <button
@@ -164,7 +164,7 @@ export function LessonWorkspace({
                   onAddNote(noteDraft.trim())
                   setNoteDraft('')
                 }}
-                className="rounded-lg bg-accent px-4 py-2 font-display text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-40"
+                className="rounded-lg bg-accent px-4 py-2 font-display text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-70"
               >
                 Salvar anotação
               </button>

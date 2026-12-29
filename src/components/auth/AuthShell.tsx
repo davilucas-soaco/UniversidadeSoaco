@@ -5,7 +5,7 @@ import { useTheme } from '@/context/ThemeContext'
 const AUTH_BACKGROUND = '/login/fundo-login.jpg?v=2'
 
 export const authFieldClass =
-  'w-full rounded-xl border border-line bg-fill py-3 pr-4 pl-11 text-sm text-ink shadow-inner transition-colors placeholder:text-muted/60 focus:border-accent/60 focus:outline-none'
+  'w-full rounded-xl border border-line bg-fill py-3 pr-4 pl-11 text-sm text-ink shadow-inner transition-colors placeholder:text-muted focus:border-accent/60 focus:outline-none'
 
 /** Fundo e card das telas de login e de primeiro acesso. */
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {

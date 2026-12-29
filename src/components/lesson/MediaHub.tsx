@@ -184,7 +184,7 @@ export function MediaHub({
             <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/70" />
           </div>
           <div className="relative z-10 flex max-w-md flex-col items-center gap-3 px-6">
-            <span className="rounded-full border border-accent/40 bg-accent/15 px-3 py-1 font-display text-[11px] font-semibold tracking-wider text-accent uppercase">
+            <span className="rounded-full border border-white/30 bg-white/10 px-3 py-1 font-display text-[11px] font-semibold tracking-wider text-white uppercase">
               {chapterLabel}
             </span>
             <h2 className="font-display text-2xl font-bold text-white">{lesson.title}</h2>
@@ -217,10 +217,10 @@ export function MediaHub({
               <Avatar name={instructor.name} initials={instructor.initials} size="md" className="ring-2 ring-accent/50" />
               <div className="flex flex-col">
                 <span className="font-display text-sm leading-none font-bold text-white drop-shadow">{lesson.title}</span>
-                <span className="mt-1 font-display text-xs font-medium text-accent">{instructor.name}</span>
+                <span className="mt-1 font-display text-xs font-medium text-white/90">{instructor.name}</span>
               </div>
             </div>
-            <span className="rounded border border-line bg-surface/80 px-3 py-1 font-display text-[11px] font-semibold tracking-wider text-slate-200 uppercase backdrop-blur-md">
+            <span className="rounded border border-line bg-surface/90 px-3 py-1 font-display text-[11px] font-semibold tracking-wider text-ink uppercase backdrop-blur-md">
               {chapterLabel}
             </span>
           </div>
@@ -268,40 +268,40 @@ export function MediaHub({
 
             <div className="flex items-center justify-between pt-1 text-white">
               <div className="flex items-center gap-3">
-                <button type="button" onClick={() => onPlayingChange(!playing)} className="transition-colors hover:text-accent" aria-label={playing ? 'Pausar' : 'Reproduzir'}>
+                <button type="button" onClick={() => onPlayingChange(!playing)} className="transition-colors hover:text-white" aria-label={playing ? 'Pausar' : 'Reproduzir'}>
                   {playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
                 </button>
-                <button type="button" title="Voltar 10 segundos" onClick={() => skip(-10)} className="text-slate-300 transition-colors hover:text-accent">
+                <button type="button" title="Voltar 10 segundos" onClick={() => skip(-10)} className="text-white/85 transition-colors hover:text-white">
                   <RotateCcw size={19} />
                 </button>
-                <button type="button" title="Avançar 10 segundos" onClick={() => skip(10)} className="text-slate-300 transition-colors hover:text-accent">
+                <button type="button" title="Avançar 10 segundos" onClick={() => skip(10)} className="text-white/85 transition-colors hover:text-white">
                   <RotateCw size={19} />
                 </button>
                 <div className="ml-1 flex items-center gap-1.5">
-                  <Volume2 size={19} className="text-slate-300" />
+                  <Volume2 size={19} className="text-white/85" />
                   <div className="h-1 w-16 overflow-hidden rounded-full bg-white/20">
                     <div className="h-full w-3/4 bg-accent" />
                   </div>
                 </div>
                 <span className="ml-2 font-display text-xs font-medium tracking-tight">
-                  <span className="font-semibold text-accent">{formatClock(elapsed)}</span> / {formatClock(duration)}
+                  <span className="font-semibold text-white">{formatClock(elapsed)}</span> / {formatClock(duration)}
                 </span>
               </div>
               <div className="flex items-center gap-3 font-display text-xs">
                 <button
                   type="button"
                   onClick={() => setSpeedIndex((index) => (index + 1) % speeds.length)}
-                  className="rounded bg-white/10 px-2 py-0.5 font-semibold text-accent transition-all hover:bg-white/20"
+                  className="rounded bg-white/10 px-2 py-0.5 font-semibold text-white transition-all hover:bg-white/20"
                 >
                   {speed}x
                 </button>
-                <button type="button" title="Legendas" onClick={() => showToast('Legendas em português ativadas.')} className="text-slate-300 transition-colors hover:text-accent">
+                <button type="button" title="Legendas" onClick={() => showToast('Legendas em português ativadas.')} className="text-white/85 transition-colors hover:text-white">
                   <Captions size={20} />
                 </button>
-                <button type="button" title="Qualidade" onClick={() => showToast('Qualidade automática (1080p).')} className="text-slate-300 transition-colors hover:text-accent">
+                <button type="button" title="Qualidade" onClick={() => showToast('Qualidade automática (1080p).')} className="text-white/85 transition-colors hover:text-white">
                   <Settings size={19} />
                 </button>
-                <button type="button" title="Tela cheia" onClick={() => setCinema((value) => !value)} className="text-slate-300 transition-colors hover:text-accent">
+                <button type="button" title="Tela cheia" onClick={() => setCinema((value) => !value)} className="text-white/85 transition-colors hover:text-white">
                   <Maximize size={20} />
                 </button>
               </div>
@@ -374,7 +374,7 @@ export function MediaHub({
               type="button"
               disabled={position === 1}
               onClick={() => goTo(Math.max(1, position - 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink disabled:opacity-70"
             >
               <ChevronLeft size={14} /> Anterior
             </button>
@@ -383,7 +383,7 @@ export function MediaHub({
               type="button"
               disabled={position === pages}
               onClick={() => goTo(Math.min(pages, position + 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink disabled:opacity-70"
             >
               Próxima <ChevronRight size={14} />
             </button>

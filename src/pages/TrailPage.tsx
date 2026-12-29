@@ -122,7 +122,7 @@ export function TrailPage() {
           <GraduationCap size={16} className="text-accent" />
           <span>Meus Cursos</span>
         </Link>
-        <span className="text-muted/60">/</span>
+        <span className="text-muted">/</span>
         <span className="max-w-[320px] truncate font-semibold text-ink">{trail.title}</span>
       </nav>
 

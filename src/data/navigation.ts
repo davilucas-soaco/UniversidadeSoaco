@@ -19,6 +19,19 @@ export function navForRole(items: NavItem[], role: UserRole) {
   return items.filter((item) => !item.roles || item.roles.includes(role))
 }
 
+/** Aula e trilha ficam em Meus Cursos; na simulação da gestão, o menu continua em Gestão de conteúdos. */
+export function isNavItemActive(itemTo: string, pathname: string, search = '') {
+  const preview = new URLSearchParams(search).get('simulacao') === '1'
+  const inLesson = pathname.startsWith('/aula/') || pathname.startsWith('/trilha/')
+
+  if (itemTo === '/') return pathname === '/'
+  if (itemTo === '/conteudos') return pathname === '/conteudos' || (inLesson && !preview)
+  if (itemTo === '/admin/conteudos') {
+    return pathname === '/admin/conteudos' || pathname.startsWith('/admin/conteudos/') || pathname.startsWith('/admin/trilhas/') || (inLesson && preview)
+  }
+  return pathname === itemTo || pathname.startsWith(`${itemTo}/`)
+}
+
 /** Aluno acessa a plataforma; gestão de usuários e configurações é só do administrador. */
 export function canAccessPath(path: string, role: UserRole) {
   if (path.startsWith('/admin/colaboradores') || path.startsWith('/admin/configuracoes')) {

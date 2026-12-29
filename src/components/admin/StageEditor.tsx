@@ -102,7 +102,7 @@ function ExamPicker({
             }}
             placeholder={selected ? 'Trocar por outra prova…' : 'Pesquisar prova…'}
             aria-label="Pesquisar prova"
-            className="w-full bg-transparent py-0.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none"
+            className="w-full bg-transparent py-0.5 text-sm text-ink placeholder:text-muted focus:outline-none"
             autoComplete="off"
           />
           <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={onCreate} className="h-8 shrink-0">
@@ -322,7 +322,7 @@ export function StageEditor({
                   disabled={readOnly}
                   onClick={() => onChange({ kind: item.value })}
                   className={cn(
-                    'soaco-press inline-flex items-center gap-2 rounded-lg px-4 py-2 font-display text-xs font-semibold transition disabled:pointer-events-none disabled:cursor-default disabled:opacity-50',
+                    'soaco-press inline-flex items-center gap-2 rounded-lg px-4 py-2 font-display text-xs font-semibold transition disabled:pointer-events-none disabled:cursor-default disabled:opacity-70',
                     stage.kind === item.value ? 'bg-accent text-accent-ink shadow-sm' : 'text-muted hover:text-ink',
                   )}
                 >

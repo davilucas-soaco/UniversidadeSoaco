@@ -58,6 +58,12 @@ export function HeaderSearch({ className }: { className?: string }) {
     inputRef.current?.blur()
   }
 
+  const openContents = (term: string) => {
+    const busca = term.trim()
+    navigate(busca ? `/conteudos?busca=${encodeURIComponent(busca)}` : '/conteudos')
+    close()
+  }
+
   useClickOutside(rootRef, close, showResults || focused)
 
   const empty = results.screens.length === 0 && results.courses.length === 0
@@ -75,18 +81,20 @@ export function HeaderSearch({ className }: { className?: string }) {
           onKeyDown={(event) => {
             if (event.key === 'Escape') close()
             if (event.key === 'Enter') {
-              const first = results.courses[0]
-                ? `/aula/${results.courses[0].id}`
-                : results.screens[0]?.to
-              if (first) {
-                navigate(first)
+              if (results.courses[0]) {
+                openContents(typedQuery)
+                return
+              }
+              const screen = results.screens[0]?.to
+              if (screen) {
+                navigate(screen)
                 close()
               }
             }
           }}
           placeholder="Buscar cursos..."
           aria-label="Buscar cursos"
-          className="h-full min-w-0 flex-1 bg-transparent pr-3 pl-2.5 text-sm text-ink outline-none placeholder:text-muted/70"
+          className="h-full min-w-0 flex-1 bg-transparent pr-3 pl-2.5 text-sm text-ink outline-none placeholder:text-muted"
         />
       </label>
 
@@ -106,10 +114,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                   key={course.id}
                   type="button"
                   className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-fill"
-                  onClick={() => {
-                    navigate(`/aula/${course.id}`)
-                    close()
-                  }}
+                  onClick={() => openContents(course.title)}
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-fill text-[var(--soaco-accent)]">
                     <BookOpen size={15} />

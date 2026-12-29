@@ -1,19 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import {
-  BookOpenText,
-  Check,
-  ChevronDown,
-  CircleDashed,
-  ListChecks,
-  Lock,
-  PlayCircle,
-  Route,
-  Volume2,
-} from 'lucide-react'
-import { curriculumStats, isLessonLocked, isModuleLocked, moduleMinutes } from '@/data/curriculum'
-import { formatMinutes } from '@/lib/format'
+import { useState } from 'react'
+import { Check, Lock, Route } from 'lucide-react'
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
+import { curriculumStats, isLessonLocked, isModuleLocked } from '@/data/curriculum'
 import { cn } from '@/lib/cn'
 import type { CourseModule, Lesson } from '@/types'
+
+const STAGE_SPRING = { type: 'spring', bounce: 0, duration: 0.38 } as const
 
 type CurriculumPanelProps = {
   modules: CourseModule[]
@@ -28,6 +20,24 @@ type CurriculumPanelProps = {
   embedded?: boolean
 }
 
+type MarkState = 'done' | 'current' | 'pending'
+
+type RailRow = {
+  key: string
+  title: string
+  caption?: string
+  locked?: boolean
+  active?: boolean
+  indented?: boolean
+  emphasis?: boolean
+  mark?: MarkState
+  leader?: boolean
+  highlight?: boolean
+  done?: boolean
+  expanded?: boolean
+  onClick: () => void
+}
+
 function lessonMeta(lesson: Lesson) {
   if (lesson.stageId) {
     if (lesson.kind === 'video') return 'Vídeo'
@@ -37,6 +47,109 @@ function lessonMeta(lesson: Lesson) {
   if (lesson.kind === 'pdf') return `PDF · ${lesson.pages} páginas`
   if (lesson.kind === 'quiz') return `${lesson.questions} questões`
   return `${lesson.durationMin} min`
+}
+
+function RailMark({
+  state,
+  highlight,
+  done,
+  reduceMotion,
+}: {
+  state: MarkState
+  highlight?: boolean
+  done?: boolean
+  reduceMotion: boolean
+}) {
+  return (
+    <span className="relative z-10 flex h-4 w-4 items-center justify-center">
+      {state === 'current' ? (
+        <motion.span
+          layoutId={reduceMotion ? undefined : 'curriculum-capsule'}
+          className={cn('h-4 w-1.5 rounded-full', done ? 'bg-success' : 'bg-accent')}
+          transition={STAGE_SPRING}
+        />
+      ) : state === 'done' ? (
+        <motion.span
+          className="h-2 w-2 rounded-full bg-success"
+          initial={reduceMotion ? false : { scale: 0.4, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={STAGE_SPRING}
+        />
+      ) : (
+        <span
+          className={cn(
+            'h-2 w-2 rounded-full border',
+            done ? 'border-success/50' : 'border-accent/50',
+            highlight ? (done ? 'bg-success/10' : 'bg-accent/10') : 'bg-elevated',
+          )}
+        />
+      )}
+    </span>
+  )
+}
+
+function ContentRow({
+  row,
+  first,
+  last,
+  reduceMotion,
+}: {
+  row: RailRow
+  first: boolean
+  last: boolean
+  reduceMotion: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={row.onClick}
+      aria-current={row.active ? 'true' : undefined}
+      aria-expanded={row.expanded}
+      className={cn(
+        'relative flex w-full items-stretch gap-3 rounded-xl px-2 text-left transition-colors',
+        row.indented ? 'pl-5' : 'pl-2',
+        row.locked ? 'cursor-not-allowed' : 'hover:opacity-80 active:scale-[0.99] motion-reduce:active:scale-100',
+      )}
+    >
+      {row.highlight ? (
+        <motion.span
+          aria-hidden
+          layoutId={reduceMotion ? undefined : 'curriculum-highlight'}
+          className={cn('absolute inset-0 rounded-xl', row.done ? 'bg-success/10' : 'bg-accent/10')}
+          transition={STAGE_SPRING}
+        />
+      ) : null}
+      <span className="relative z-10 flex min-w-0 flex-1 flex-col justify-center py-2.5">
+        <span
+          className={cn(
+            'flex items-center gap-1.5 text-sm',
+            row.emphasis || row.active ? 'font-semibold text-ink' : row.locked ? 'text-muted' : 'text-muted',
+            row.indented && !row.active && 'text-[13px]',
+          )}
+        >
+          <span className="line-clamp-2">{row.title}</span>
+          {row.locked ? <Lock size={13} className="shrink-0 text-muted" /> : null}
+        </span>
+        {row.caption ? (
+          <span className={cn('mt-0.5 text-xs', row.active ? (row.done ? 'font-medium text-success' : 'font-medium text-accent') : 'text-muted')}>
+            {row.caption}
+          </span>
+        ) : null}
+      </span>
+      {row.leader ? <span aria-hidden className="relative z-10 my-auto h-px min-w-8 flex-1 bg-muted/40" /> : <span className="min-w-8 flex-1" />}
+      <span className="relative z-10 flex w-4 shrink-0 items-center justify-center">
+        <span
+          aria-hidden
+          className={cn(
+            'absolute left-1/2 w-px -translate-x-1/2 bg-muted/40',
+            first ? 'top-1/2' : 'top-0',
+            last ? 'bottom-1/2' : 'bottom-0',
+          )}
+        />
+        {row.mark ? <RailMark state={row.mark} highlight={row.highlight} done={row.done} reduceMotion={reduceMotion} /> : null}
+      </span>
+    </button>
+  )
 }
 
 export function CurriculumPanel({
@@ -56,313 +169,179 @@ export function CurriculumPanel({
     const first = modules[moduleIndex].lessons[0]
     return Boolean(first) && lessonLocked(first)
   }
-  // Sem entrada explícita, o módulo atual começa expandido; os demais, recolhidos.
   const [open, setOpen] = useState<Record<string, boolean>>({})
-  const isExpanded = (moduleId: string, moduleIndex: number) =>
-    open[moduleId] ?? moduleIndex === stats.currentModuleIndex
+  const isExpanded = (moduleId: string, moduleIndex: number) => open[moduleId] ?? moduleIndex === stats.currentModuleIndex
 
   const toggle = (id: string, moduleIndex: number) =>
     setOpen((value) => ({ ...value, [id]: !isExpanded(id, moduleIndex) }))
 
-  // Trilha de progresso: linha que liga os círculos e se preenche até onde o colaborador está.
-  const trackRef = useRef<HTMLDivElement>(null)
-  const moduleCircles = useRef(new Map<string, HTMLDivElement>())
-  const lessonCircles = useRef(new Map<string, HTMLDivElement>())
-  const [rail, setRail] = useState<{ x: number; top: number; height: number; fill: number } | null>(null)
-  const [shownFill, setShownFill] = useState(0)
-  const complete = stats.total > 0 && stats.done === stats.total
-  const currentModuleId = modules[stats.currentModuleIndex]?.id
-  const progressLessonId = complete ? null : (stats.currentLesson?.id ?? null)
-  const lastModule = modules[modules.length - 1]
+  const remainingLabel = stats.remaining === 1 ? '1 restante' : `${stats.remaining} restantes`
+  const currentCaption = playing ? 'Reproduzindo agora' : stages ? 'Etapa atual' : 'Aula atual'
+  const reduceMotion = Boolean(useReducedMotion())
 
-  const measure = useCallback(() => {
-    const track = trackRef.current
-    if (!track || modules.length === 0) return
-    const origin = track.getBoundingClientRect()
-    const center = (element: HTMLElement | undefined) => {
-      if (!element) return null
-      const rect = element.getBoundingClientRect()
-      return { x: rect.left - origin.left + rect.width / 2, y: rect.top - origin.top + rect.height / 2 }
+  const groups = modules.map((module, moduleIndex) => {
+    const done = module.lessons.every((lesson) => lesson.done)
+    const locked = moduleLocked(moduleIndex)
+    const expanded = isExpanded(module.id, moduleIndex)
+    const flat = module.lessons.length === 1
+    const lesson = module.lessons[0]
+    const selected = flat && lesson?.id === currentLessonId
+    const holdsCurrent = module.lessons.some((item) => item.id === currentLessonId)
+    const childLabel = stages
+      ? `${module.lessons.length} ${module.lessons.length === 1 ? 'subetapa' : 'subetapas'}`
+      : `${module.lessons.length} ${module.lessons.length === 1 ? 'aula' : 'aulas'}`
+
+    const rows: RailRow[] = [
+      {
+        key: module.id,
+        title: module.title,
+        caption: selected
+          ? currentCaption
+          : flat
+            ? locked
+              ? 'Bloqueada'
+              : lesson
+                ? lessonMeta(lesson)
+                : undefined
+            : holdsCurrent || expanded
+              ? childLabel
+              : locked
+                ? 'Bloqueada'
+                : undefined,
+        locked,
+        active: selected || holdsCurrent,
+        emphasis: selected || holdsCurrent,
+        mark: flat || !expanded ? (selected || (!flat && holdsCurrent) ? 'current' : done ? 'done' : 'pending') : undefined,
+        leader: flat || !expanded,
+        highlight: holdsCurrent,
+        done,
+        expanded: flat ? undefined : expanded,
+        onClick: () => {
+          if (flat) {
+            if (!lesson) return
+            if (locked && !stages) return
+            onSelectLesson(lesson, moduleIndex)
+            return
+          }
+          toggle(module.id, moduleIndex)
+        },
+      },
+    ]
+
+    if (!flat && expanded) {
+      if (locked && !stages) {
+        rows.push({
+          key: `${module.id}-lock`,
+          title: 'Liberação automática após concluir o módulo anterior.',
+          locked: true,
+          indented: true,
+          onClick: () => undefined,
+        })
+      } else {
+        for (const item of module.lessons) {
+          const active = item.id === currentLessonId
+          const itemLocked = locked || lessonLocked(item)
+          rows.push({
+            key: item.id,
+            title: item.title,
+            caption: active ? currentCaption : itemLocked ? 'Bloqueada' : lessonMeta(item),
+            locked: itemLocked,
+            active,
+            indented: true,
+            mark: active ? 'current' : item.done ? 'done' : 'pending',
+            done: item.done,
+            leader: true,
+            onClick: () => {
+              if (itemLocked && !stages) return
+              onSelectLesson(item, moduleIndex)
+            },
+          })
+        }
+      }
     }
-    const start = center(moduleCircles.current.get(modules[0].id))
-    // A trilha termina no último círculo visível (a última subetapa, se a última etapa estiver aberta).
-    const endCandidates = [
-      center(moduleCircles.current.get(lastModule.id)),
-      ...lastModule.lessons.map((lesson) => center(lessonCircles.current.get(lesson.id))),
-    ].filter((point): point is { x: number; y: number } => point !== null)
-    const end = endCandidates.reduce<{ x: number; y: number } | null>((lowest, point) => (!lowest || point.y > lowest.y ? point : lowest), null)
-    if (!start || !end || end.y - start.y < 1) {
-      setRail(null)
-      return
-    }
-    const target = complete
-      ? end
-      : ((progressLessonId ? center(lessonCircles.current.get(progressLessonId)) : null) ??
-        (currentModuleId ? center(moduleCircles.current.get(currentModuleId)) : null) ??
-        start)
-    setRail({ x: start.x, top: start.y, height: end.y - start.y, fill: Math.min(end.y, Math.max(start.y, target.y)) - start.y })
-  }, [complete, currentModuleId, lastModule, modules, progressLessonId])
 
-  useLayoutEffect(() => {
-    measure()
-    const track = trackRef.current
-    if (!track) return
-    const observer = new ResizeObserver(() => measure())
-    observer.observe(track)
-    return () => observer.disconnect()
-  }, [measure, open])
+    return { id: module.id, highlight: holdsCurrent, rows }
+  })
 
-  // Começa vazia e anima até o progresso (também ao concluir uma etapa).
-  const targetFill = rail?.fill ?? 0
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => setShownFill(targetFill))
-    return () => window.cancelAnimationFrame(frame)
-  }, [targetFill])
-
-  const circleRef = (kind: 'module' | 'lesson', id: string) => (element: HTMLDivElement | null) => {
-    const map = (kind === 'module' ? moduleCircles : lessonCircles).current
-    if (element) map.set(id, element)
-    else map.delete(id)
-  }
+  const flatRows = groups.flatMap((group) => group.rows)
 
   const track = (
-    <div ref={trackRef} className="relative">
-      {rail ? (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute z-[1] w-px -translate-x-1/2 bg-line"
-          style={{ left: rail.x, top: rail.top, height: rail.height }}
-        >
-          <div
-            className="absolute inset-x-0 top-0 bg-ink/35 transition-[height] duration-700 ease-out motion-reduce:transition-none"
-            style={{ height: shownFill }}
-          />
-        </div>
-      ) : null}
-      <div className={cn('flex flex-col', embedded ? 'gap-0.5' : 'divide-y divide-line')}>
-        {modules.map((module, moduleIndex) => {
-          const done = module.lessons.every((lesson) => lesson.done)
-          const locked = moduleLocked(moduleIndex)
-          const current = moduleIndex === stats.currentModuleIndex && !done
-          const expanded = isExpanded(module.id, moduleIndex)
-          const minutes = moduleMinutes(module)
-          const videoCount = module.lessons.filter((lesson) => lesson.kind === 'video').length
-          const flat = Boolean(stages) && module.lessons.length === 1
-          const selected = flat && module.lessons[0]?.id === currentLessonId
-          const holdsCurrent = module.lessons.some((lesson) => lesson.id === currentLessonId)
-
+    <LayoutGroup id="curriculum">
+      <div className={cn(embedded ? 'px-1 py-1' : 'px-3 py-2')}>
+        {groups.map((group) => {
+          const [head, ...children] = group.rows
+          const headIndex = flatRows.findIndex((item) => item.key === head.key)
           return (
-            <div
-              key={module.id}
-              className={cn(
-                embedded ? 'rounded-lg' : holdsCurrent ? 'bg-accent/10' : current ? 'bg-fill/40' : 'bg-surface/60',
-              )}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  if (flat) {
-                    if (!locked) onSelectLesson(module.lessons[0], moduleIndex)
-                    return
-                  }
-                  toggle(module.id, moduleIndex)
-                }}
-                aria-expanded={flat ? undefined : expanded}
-                aria-current={selected ? 'true' : undefined}
-                title={flat && locked ? 'Liberada após concluir a etapa anterior.' : undefined}
-                className={cn(
-                  'flex w-full items-center justify-between pr-4 text-left transition-colors hover:bg-fill/50',
-                  embedded ? 'rounded-lg py-2.5 pl-[13px]' : 'py-4 pl-[21px]',
-                  flat && locked && 'cursor-not-allowed',
-                  selected && 'bg-accent/15 shadow-[inset_3px_0_0_var(--soaco-accent)] hover:bg-accent/15',
-                  holdsCurrent && !flat && 'bg-accent/10',
-                )}
-              >
-                <div className="flex items-center gap-2">
-                  <div
-                    ref={circleRef('module', module.id)}
-                    className={cn(
-                      'relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
-                      selected
-                        ? 'border-accent bg-accent text-accent-ink ring-2 ring-accent/40'
-                        : done || current
-                          ? 'border-ink bg-ink text-canvas'
-                          : 'border-line bg-elevated text-muted',
-                    )}
+            <div key={group.id}>
+              <ContentRow
+                row={head}
+                first={headIndex === 0}
+                last={headIndex === flatRows.length - 1}
+                reduceMotion={reduceMotion}
+              />
+              <AnimatePresence initial={false}>
+                {children.length > 0 ? (
+                  <motion.div
+                    key={`${group.id}-children`}
+                    initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={reduceMotion ? undefined : { height: 0, opacity: 0 }}
+                    transition={STAGE_SPRING}
+                    className="overflow-hidden"
                   >
-                    {done ? <Check size={15} strokeWidth={3} /> : locked ? <Lock size={13} /> : <CircleDashed size={15} />}
-                  </div>
-                  <div className="flex flex-col">
-                    <span className={cn('text-sm text-ink', selected || holdsCurrent || current ? 'font-semibold' : 'font-normal')}>
-                      {module.title}
-                    </span>
-                    <span className={cn('text-xs', selected ? 'font-semibold text-accent' : 'text-muted')}>
-                      {selected
-                        ? stages
-                          ? 'Etapa atual'
-                          : 'Aula atual'
-                        : stages
-                          ? module.lessons.length > 1
-                            ? `${module.lessons.length} subetapas`
-                            : lessonMeta(module.lessons[0])
-                          : `${videoCount} aulas · ${formatMinutes(minutes)}`}
-                    </span>
-                  </div>
-                </div>
-                {flat ? null : (
-                  <ChevronDown size={18} className={cn('text-muted transition-transform', expanded && 'rotate-180')} />
-                )}
-              </button>
-
-              {!flat && expanded ? (
-                locked ? (
-                  <div className={cn('pr-4 pb-4 text-xs text-muted', embedded ? 'pl-10' : 'pl-11')}>
-                    {stages
-                      ? 'Liberada após concluir a etapa anterior.'
-                      : 'Liberação automática após concluir o módulo anterior.'}
-                  </div>
-                ) : (
-                  <div className={cn('flex flex-col gap-1 pr-4', embedded ? 'pb-2 pl-1' : 'pb-4 pl-3')}>
-                    {module.lessons.map((lesson) => {
-                      const active = lesson.id === currentLessonId
+                    {children.map((row) => {
+                      const index = flatRows.findIndex((item) => item.key === row.key)
                       return (
-                        <button
-                          key={lesson.id}
-                          type="button"
-                          onClick={() => onSelectLesson(lesson, moduleIndex)}
-                          aria-current={active ? 'true' : undefined}
-                          className={cn(
-                            'group relative flex w-full items-start gap-3 rounded-lg border p-2 text-left transition-colors',
-                            active
-                              ? 'my-1 border-accent/60 bg-accent/15 shadow-[inset_3px_0_0_var(--soaco-accent)]'
-                              : 'border-transparent hover:bg-elevated/60',
-                          )}
-                        >
-                          <div
-                            ref={circleRef('lesson', lesson.id)}
-                            className={cn(
-                              'relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
-                              active
-                                ? 'border-accent bg-accent text-accent-ink ring-2 ring-accent/40'
-                                : lesson.done
-                                  ? 'border-ink bg-ink text-canvas'
-                                  : 'border-line bg-elevated text-muted',
-                            )}
-                          >
-                            {lesson.done ? (
-                              <Check size={13} strokeWidth={3} />
-                            ) : active ? (
-                              <Volume2 size={13} />
-                            ) : lessonLocked(lesson) ? (
-                              <Lock size={12} />
-                            ) : lesson.kind === 'pdf' ? (
-                              <BookOpenText size={13} />
-                            ) : lesson.kind === 'quiz' ? (
-                              <ListChecks size={13} />
-                            ) : (
-                              <PlayCircle size={13} />
-                            )}
-                          </div>
-                          <div className="flex min-w-0 flex-1 flex-col">
-                            <span
-                              className={cn(
-                                'truncate text-sm transition-colors',
-                                active ? 'font-semibold text-ink' : 'text-ink',
-                              )}
-                            >
-                              {lesson.title}
-                            </span>
-                            <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                              {active ? (
-                                <span className="flex items-center gap-1 font-semibold text-accent">
-                                  <span className={cn('h-1.5 w-1.5 rounded-full bg-accent', playing && 'animate-ping')} />
-                                  {playing ? 'Reproduzindo agora' : stages ? 'Etapa atual' : 'Aula atual'}
-                                </span>
-                              ) : stages ? (
-                                <span>{lessonMeta(lesson)}</span>
-                              ) : (
-                                <span className="flex items-center gap-1">
-                                  {lesson.kind === 'video' ? <PlayCircle size={12} className="text-accent" /> : null}
-                                  {lessonMeta(lesson)}
-                                </span>
-                              )}
-                              {stages ? null : (
-                                <>
-                                  <span>·</span>
-                                  {lesson.done ? (
-                                    <span>Concluído</span>
-                                  ) : lessonLocked(lesson) ? (
-                                    <span>Bloqueada</span>
-                                  ) : lesson.kind === 'quiz' ? (
-                                    <span className="font-semibold text-accent">+{lesson.points} pts</span>
-                                  ) : lesson.mandatory ? (
-                                    <span>Obrigatória</span>
-                                  ) : active ? (
-                                    <span>{lessonMeta(lesson)}</span>
-                                  ) : (
-                                    <span>Pendente</span>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </button>
+                        <ContentRow
+                          key={row.key}
+                          row={row}
+                          first={index === 0}
+                          last={index === flatRows.length - 1}
+                          reduceMotion={reduceMotion}
+                        />
                       )
                     })}
-                  </div>
-                )
-              ) : null}
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
             </div>
           )
         })}
       </div>
-    </div>
+    </LayoutGroup>
   )
 
   if (embedded) return track
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
-      <div className="flex flex-col gap-2 border-b border-line bg-elevated p-4">
-        <div className="flex items-center justify-between">
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-card">
+      <div className="flex flex-col gap-3 px-5 pt-5 pb-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Route size={22} className="text-accent" />
-            <span className="font-display text-base font-bold text-ink">Conteúdo</span>
+            <Route size={20} className="text-accent" />
+            <span className="font-display text-lg font-bold text-ink">Conteúdo</span>
           </div>
-          <span className="rounded-full border border-accent/30 bg-fill px-2.5 py-0.5 font-display text-[11px] font-semibold text-accent">
-            {modules.length} {stages ? (modules.length === 1 ? 'etapa' : 'etapas') : 'módulos'}
+          <span className="font-display text-sm font-semibold text-ink tabular-nums">
+            {stats.done}/{stats.total}
           </span>
         </div>
-        <div className="mt-2 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between font-display text-xs">
-            <span className="font-medium text-muted">Progresso</span>
-            <span className="font-bold text-accent">
-              {stats.done}/{stats.total} {stages ? 'concluídas' : 'aulas'}
+        <div className="h-1 w-full overflow-hidden rounded-full bg-fill">
+          <div className="h-full rounded-full bg-accent transition-all duration-500" style={{ width: `${stats.percent}%` }} />
+        </div>
+        <div className="flex items-center justify-between gap-3 text-xs text-muted">
+          <span>{remainingLabel}</span>
+          {certificate ? (
+            <span className="flex items-center gap-1 font-semibold text-accent">
+              {stats.percent === 100 ? <Check size={13} /> : <Lock size={13} />}
+              {stats.percent === 100 ? 'Certificado liberado' : 'Certificado em 100%'}
             </span>
-          </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full border border-line/60 bg-fill">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-accent to-accent-strong shadow-[0_0_8px_var(--soaco-accent)] transition-all duration-500"
-              style={{ width: `${stats.percent}%` }}
-            />
-          </div>
-          <div className="mt-0.5 flex items-center justify-between font-display text-[11px] text-muted">
-            <span>{stats.remaining} restantes</span>
-            {certificate ? (
-              <span className="flex items-center gap-1 font-semibold text-accent">
-                {stats.percent === 100 ? <Check size={13} /> : <Lock size={13} />}
-                {stats.percent === 100 ? 'Certificado liberado' : 'Certificado em 100%'}
-              </span>
-            ) : (
-              <span className="font-semibold">{stats.percent === 100 ? 'Curso concluído' : 'Sem certificado'}</span>
-            )}
-          </div>
+          ) : (
+            <span className="font-semibold">{stats.percent === 100 ? 'Curso concluído' : 'Sem certificado'}</span>
+          )}
         </div>
       </div>
 
-      <div className="max-h-[calc(100vh-320px)] overflow-y-auto">
-        {track}
-      </div>
+      <div className="max-h-[calc(100vh-320px)] overflow-y-auto pb-2">{track}</div>
     </div>
   )
 }

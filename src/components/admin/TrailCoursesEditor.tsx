@@ -111,7 +111,7 @@ export function TrailCoursesEditor({
             onKeyDown={onKeyDown}
             placeholder={available > 0 ? 'Buscar curso para adicionar à trilha...' : 'Todos os cursos já estão na trilha'}
             disabled={available === 0}
-            className="w-full bg-transparent text-sm text-ink placeholder:text-muted/60 focus:outline-none disabled:cursor-not-allowed"
+            className="w-full bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none disabled:cursor-not-allowed"
           />
           {query ? (
             <button type="button" aria-label="Limpar busca" onClick={() => setQuery('')} className="text-muted hover:text-ink">
@@ -208,7 +208,7 @@ export function TrailCoursesEditor({
               )}
             >
               {readOnly ? null : (
-                <GripVertical size={16} className="shrink-0 cursor-grab text-muted/60 active:cursor-grabbing" aria-hidden />
+                <GripVertical size={16} className="shrink-0 cursor-grab text-muted active:cursor-grabbing" aria-hidden />
               )}
               <span
                 className={cn(
@@ -240,7 +240,7 @@ export function TrailCoursesEditor({
                   aria-label={`Subir ${course.title}`}
                   disabled={index === 0}
                   onClick={() => onChange(move(value, index, index - 1))}
-                  className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-30"
+                  className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-70"
                 >
                   <ArrowUp size={15} />
                 </button>
@@ -250,7 +250,7 @@ export function TrailCoursesEditor({
                   aria-label={`Descer ${course.title}`}
                   disabled={index === selected.length - 1}
                   onClick={() => onChange(move(value, index, index + 1))}
-                  className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-30"
+                  className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-70"
                 >
                   <ArrowDown size={15} />
                 </button>

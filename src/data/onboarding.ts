@@ -62,7 +62,7 @@ const dashboardTour: OnboardingTourDefinition = {
       id: 'indicators',
       title: 'Seus indicadores',
       description:
-        'Pontuação acumulada, cursos concluídos, treinamentos em andamento e pendentes resumem o seu desempenho neste painel.',
+        'Pontuação acumulada, cursos concluídos, treinamentos já iniciados e cursos destinados ainda não iniciados resumem o seu desempenho neste painel. Clique em um card para ver a origem dos números.',
       element: '#tour-indicators',
       position: 'bottom',
     },
@@ -103,7 +103,7 @@ const coursesTour: OnboardingTourDefinition = {
       id: 'kpis',
       title: 'Resumo dos seus cursos',
       description:
-        'Cursos em andamento e o tempo que falta, certificados emitidos (clique em "Ver todos" para baixá-los), prazos e a sua meta anual de horas.',
+        'Cursos já iniciados e o tempo que falta, cursos destinados ainda não iniciados, certificados emitidos e a sua meta anual de horas. Clique em um card para ver a origem dos números.',
       element: tour('courses-kpis'),
       position: 'bottom',
     },
@@ -126,7 +126,7 @@ const coursesTour: OnboardingTourDefinition = {
     {
       id: 'tabs',
       title: 'Situação do curso',
-      description: 'Separe os cursos em andamento dos já concluídos. O número mostra quantos há em cada situação.',
+      description: 'Separe os cursos já iniciados, os destinados ainda não iniciados e os concluídos. O número mostra quantos há em cada situação.',
       element: tour('courses-tabs'),
       position: 'bottom',
     },

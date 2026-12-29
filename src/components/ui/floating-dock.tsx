@@ -4,7 +4,7 @@
  * recolhido à esquerda, com rótulos à direita e navegação via React Router.
  */
 
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { IconLayoutNavbarCollapse } from '@tabler/icons-react'
 import {
   AnimatePresence,
@@ -16,6 +16,7 @@ import {
   useTransform,
 } from 'motion/react'
 import { useRef, useState, type ReactNode } from 'react'
+import { isNavItemActive } from '@/data/navigation'
 import { cn } from '@/lib/utils'
 
 export type FloatingDockItem = {
@@ -247,9 +248,11 @@ function DockLink({
   children: ReactNode
 }) {
   const { href, id, end, onSelect } = item
+  const location = useLocation()
+  const active = Boolean(href) && isNavItemActive(href, location.pathname, location.search)
+  const resolved = typeof className === 'function' ? className({ isActive: active }) : className
 
   if (/^https?:\/\//.test(href)) {
-    const resolved = typeof className === 'function' ? className({ isActive: false }) : className
     return (
       <a href={href} id={id} onClick={onSelect} className={resolved} aria-label={item.title}>
         {children}
@@ -258,7 +261,15 @@ function DockLink({
   }
 
   return (
-    <NavLink id={id} to={href} end={end} onClick={onSelect} className={className} aria-label={item.title}>
+    <NavLink
+      id={id}
+      to={href}
+      end={end}
+      onClick={onSelect}
+      className={resolved}
+      aria-label={item.title}
+      aria-current={active ? 'page' : undefined}
+    >
       {children}
     </NavLink>
   )

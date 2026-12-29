@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
+import { PerformanceSourceModal } from '@/components/dashboard/PerformanceSourceModal'
 import { PillTabs } from '@/components/ui/PillTabs'
 import { useDashboardData } from '@/context/DashboardContext'
 import { useTheme } from '@/context/ThemeContext'
-import type { PeriodKey } from '@/types'
+import type { PerformancePoint, PeriodKey } from '@/types'
 
 const options: { value: PeriodKey; label: string }[] = [
   { value: '30d', label: '30 dias' },
   { value: '6m', label: '6 meses' },
   { value: '12m', label: '12 meses' },
 ]
+
+type SourceView = { point: PerformancePoint; series: 'you' | 'team' }
 
 function ChartTooltip({
   active,
@@ -30,18 +33,52 @@ function ChartTooltip({
           {entry.dataKey === 'average' ? 'Equipe' : 'Você'}: {entry.value} pts
         </p>
       ))}
+      <p className="mt-1 text-[11px] text-muted">Clique na bolinha para ver a origem</p>
     </div>
+  )
+}
+
+function ScoreDot({
+  cx,
+  cy,
+  payload,
+  fill,
+  stroke,
+  radius,
+  onSelect,
+}: {
+  cx?: number
+  cy?: number
+  payload?: PerformancePoint
+  fill: string
+  stroke: string
+  radius: number
+  onSelect: (point: PerformancePoint) => void
+}) {
+  if (cx == null || cy == null || !payload) return null
+  return (
+    <g
+      className="cursor-pointer"
+      onClick={(event) => {
+        event.stopPropagation()
+        onSelect(payload)
+      }}
+    >
+      <circle cx={cx} cy={cy} r={12} fill="transparent" />
+      <circle cx={cx} cy={cy} r={radius} fill={fill} stroke={stroke} strokeWidth={2.5} />
+    </g>
   )
 }
 
 export function LearningEvolution() {
   const [period, setPeriod] = useState<PeriodKey>('30d')
+  const [source, setSource] = useState<SourceView | null>(null)
   const { isDark } = useTheme()
   const { performance } = useDashboardData()
   const data = performance[period]
   const total = useMemo(() => data.reduce((sum, item) => sum + item.points, 0), [data])
   const you = isDark ? '#3b82f6' : '#1e22aa'
-  const team = isDark ? '#6b7280' : '#808080'
+  const team = isDark ? '#6b7280' : '#4a5562'
   const grid = isDark ? '#2c3038' : '#e2e2e4'
   const dotFill = isDark ? '#1a1d24' : '#ffffff'
 
@@ -53,7 +90,7 @@ export function LearningEvolution() {
             Evolução do aprendizado
           </h2>
           <p className="text-xs text-muted">
-            Pontos por período · {total} pts
+            Pontos por período · {total} pts · Clique na bolinha para ver a origem
           </p>
         </div>
         <PillTabs value={period} options={options} onChange={setPeriod} />
@@ -82,7 +119,7 @@ export function LearningEvolution() {
               <CartesianGrid stroke={grid} strokeDasharray="4 4" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: isDark ? '#94a3b8' : '#6b6f78', fontSize: 12 }}
+                tick={{ fill: isDark ? '#94a3b8' : '#4a5562', fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
                 interval="preserveStartEnd"
@@ -96,8 +133,28 @@ export function LearningEvolution() {
                 strokeDasharray="5 5"
                 strokeOpacity={0.7}
                 fill="transparent"
-                dot={false}
-                activeDot={{ r: 4, fill: team, stroke: dotFill, strokeWidth: 2 }}
+                dot={(props) => (
+                  <ScoreDot
+                    cx={props.cx}
+                    cy={props.cy}
+                    payload={props.payload as PerformancePoint}
+                    fill={dotFill}
+                    stroke={team}
+                    radius={3.5}
+                    onSelect={(point) => setSource({ point, series: 'team' })}
+                  />
+                )}
+                activeDot={(props) => (
+                  <ScoreDot
+                    cx={props.cx}
+                    cy={props.cy}
+                    payload={props.payload as PerformancePoint}
+                    fill={team}
+                    stroke={dotFill}
+                    radius={5}
+                    onSelect={(point) => setSource({ point, series: 'team' })}
+                  />
+                )}
               />
               <Area
                 type="monotone"
@@ -105,13 +162,47 @@ export function LearningEvolution() {
                 stroke={you}
                 strokeWidth={3}
                 fill="url(#evolutionFill)"
-                dot={{ r: 4, fill: dotFill, stroke: you, strokeWidth: 2.5 }}
-                activeDot={{ r: 6, fill: isDark ? '#60a5fa' : you, stroke: dotFill, strokeWidth: 3 }}
+                dot={(props) => (
+                  <ScoreDot
+                    cx={props.cx}
+                    cy={props.cy}
+                    payload={props.payload as PerformancePoint}
+                    fill={dotFill}
+                    stroke={you}
+                    radius={4.5}
+                    onSelect={(point) => setSource({ point, series: 'you' })}
+                  />
+                )}
+                activeDot={(props) => (
+                  <ScoreDot
+                    cx={props.cx}
+                    cy={props.cy}
+                    payload={props.payload as PerformancePoint}
+                    fill={isDark ? '#60a5fa' : you}
+                    stroke={dotFill}
+                    radius={6}
+                    onSelect={(point) => setSource({ point, series: 'you' })}
+                  />
+                )}
               />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
+
+      <PerformanceSourceModal
+        open={Boolean(source)}
+        title={
+          source
+            ? source.series === 'team'
+              ? `Origem da média da equipe · ${source.point.label}`
+              : `Origem dos seus pontos · ${source.point.label}`
+            : 'Origem dos pontos'
+        }
+        rows={source ? (source.series === 'team' ? source.point.teamSources : source.point.sources) : []}
+        showUser={source?.series === 'team'}
+        onClose={() => setSource(null)}
+      />
     </section>
   )
 }

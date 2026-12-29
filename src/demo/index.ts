@@ -67,6 +67,8 @@ export function buildDemoDashboard(user: SessionUser, now = new Date()): Dashboa
     points: currentUser.points,
     monthPoints: performanceByPeriod['30d'].reduce((sum, point) => sum + point.points, 0),
     assessmentAverage: 92.4,
+    pointSources: performanceByPeriod['12m'].flatMap((point) => point.sources),
+    assessmentSources: [],
     studyWeek: { minutes: 405, goalMinutes: 330 },
     performance: performanceByPeriod,
     ranking: {

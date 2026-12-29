@@ -42,7 +42,7 @@ export function PillTabs<T extends string>({
           >
             {option.label}
             {typeof option.count === 'number' ? (
-              <span className={cn('ml-1.5 text-[11px]', active ? 'text-accent/80' : 'text-muted/70')}>
+              <span className={cn('ml-1.5 text-[11px]', active ? 'text-accent/80' : 'text-muted')}>
                 ({option.count})
               </span>
             ) : null}

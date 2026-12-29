@@ -426,10 +426,21 @@ export type Course = {
 
 export type AssignmentTarget = 'usuario' | 'classe'
 
+export type PerformanceSource = {
+  id: string
+  userName: string
+  courseTitle: string | null
+  reason: string
+  points: number
+  createdAt: string
+}
+
 export type PerformancePoint = {
   label: string
   points: number
   average: number
+  sources: PerformanceSource[]
+  teamSources: PerformanceSource[]
 }
 
 export type PeriodKey = '30d' | '6m' | '12m'
@@ -480,12 +491,22 @@ export type RankingEntry = {
   isCurrentUser: boolean
 }
 
+export type AssessmentSource = {
+  id: string
+  courseTitle: string
+  lessonTitle: string
+  score: number
+  answeredAt: string
+}
+
 export type DashboardData = {
   points: number
   monthPoints: number
   assessmentAverage: number | null
   studyWeek: { minutes: number; goalMinutes: number }
   performance: Record<PeriodKey, PerformancePoint[]>
+  pointSources: PerformanceSource[]
+  assessmentSources: AssessmentSource[]
   ranking: {
     top: RankingEntry[]
     me: RankingEntry | null

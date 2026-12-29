@@ -69,7 +69,7 @@ function Composer({
         onFocus={() => setOpen(true)}
         onChange={(event) => setValue(event.target.value)}
         placeholder={placeholder}
-        className="w-full border-b border-line bg-transparent py-2 text-sm text-ink placeholder:text-muted/70 focus:border-ink focus:outline-none"
+        className="w-full border-b border-line bg-transparent py-2 text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none"
       />
       {open ? (
         <div className="mt-2 flex justify-end gap-2">
@@ -87,7 +87,7 @@ function Composer({
           <button
             type="submit"
             disabled={!canSend}
-            className="rounded-full bg-accent px-3 py-1.5 text-xs text-accent-ink hover:bg-accent-strong disabled:opacity-40"
+            className="rounded-full bg-accent px-3 py-1.5 text-xs text-accent-ink hover:bg-accent-strong disabled:opacity-70"
           >
             {submitLabel}
           </button>

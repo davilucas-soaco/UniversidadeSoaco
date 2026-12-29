@@ -199,7 +199,7 @@ export function ColumnFilter({
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Pesquisar"
-                    className="w-full bg-transparent text-xs tracking-normal text-ink placeholder:text-muted/60 focus:outline-none"
+                    className="w-full bg-transparent text-xs tracking-normal text-ink placeholder:text-muted focus:outline-none"
                     autoFocus
                   />
                 </label>
@@ -236,7 +236,7 @@ export function ColumnFilter({
                   type="button"
                   onClick={apply}
                   disabled={draft.size === 0}
-                  className="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold tracking-normal text-accent-ink hover:bg-accent-strong disabled:opacity-40"
+                  className="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold tracking-normal text-accent-ink hover:bg-accent-strong disabled:opacity-70"
                 >
                   OK
                 </button>

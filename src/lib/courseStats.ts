@@ -7,8 +7,10 @@ function byRecentAccess(a: Course, b: Course) {
 
 /** Indicadores derivados dos cursos destinados ao colaborador. */
 export function summarizeCourses(courses: Course[]) {
+  /** Cursos já iniciados e ainda não concluídos. */
   const inProgress = courses.filter((course) => course.status === 'em_andamento').sort(byRecentAccess)
   const completed = courses.filter((course) => course.status === 'concluido')
+  /** Cursos destinados ao colaborador que ainda não foram iniciados. */
   const pending = courses.filter((course) => course.status === 'pendente')
   const mandatoryOpen = courses.filter((course) => course.mandatory && course.status !== 'concluido')
   const deadlines = mandatoryOpen
@@ -27,7 +29,7 @@ export function summarizeCourses(courses: Course[]) {
     pending,
     mandatoryOpen,
     deadlines,
-    featured: [...inProgress.slice(0, 2), ...pending.filter((course) => course.isNew).slice(0, 1)],
+    featured: [...inProgress, ...pending].slice(0, 3),
     averageProgress,
     remaining: total - completed.length,
     completionRate: Math.round((completed.length / Math.max(1, total)) * 100),

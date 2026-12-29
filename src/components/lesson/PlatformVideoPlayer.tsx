@@ -1039,17 +1039,17 @@ export function PlatformVideoPlayer({
 
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={toggle} aria-label={state.playing ? 'Pausar (k)' : 'Reproduzir (k)'} title={state.playing ? 'Pausar (k)' : 'Reproduzir (k)'} className="transition-colors hover:text-accent">
+            <button type="button" onClick={toggle} aria-label={state.playing ? 'Pausar (k)' : 'Reproduzir (k)'} title={state.playing ? 'Pausar (k)' : 'Reproduzir (k)'} className="transition-colors hover:text-white">
               {state.playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
             </button>
-            <button type="button" title="Voltar 10 segundos (j)" aria-label="Voltar 10 segundos" onClick={() => seekTo(state.current - 10)} className="text-white/80 transition-colors hover:text-accent">
+            <button type="button" title="Voltar 10 segundos (j)" aria-label="Voltar 10 segundos" onClick={() => seekTo(state.current - 10)} className="text-white/80 transition-colors hover:text-white">
               <RotateCcw size={18} />
             </button>
-            <button type="button" title="Avançar 10 segundos (l)" aria-label="Avançar 10 segundos" onClick={() => seekTo(state.current + 10)} className="text-white/80 transition-colors hover:text-accent">
+            <button type="button" title="Avançar 10 segundos (l)" aria-label="Avançar 10 segundos" onClick={() => seekTo(state.current + 10)} className="text-white/80 transition-colors hover:text-white">
               <RotateCw size={18} />
             </button>
             <div className="group/volume flex items-center gap-2">
-              <button type="button" onClick={toggleMute} title={muted ? 'Ativar som (m)' : 'Silenciar (m)'} aria-label={muted ? 'Ativar som' : 'Silenciar'} className="text-white/80 transition-colors hover:text-accent">
+              <button type="button" onClick={toggleMute} title={muted ? 'Ativar som (m)' : 'Silenciar (m)'} aria-label={muted ? 'Ativar som' : 'Silenciar'} className="text-white/80 transition-colors hover:text-white">
                 <VolumeIcon size={18} />
               </button>
               <input
@@ -1065,7 +1065,7 @@ export function PlatformVideoPlayer({
               />
             </div>
             <span className="font-display text-xs tabular-nums">
-              <span className="font-semibold text-accent">{formatClock(state.current)}</span> / {formatClock(state.duration)}
+              <span className="font-semibold text-white">{formatClock(state.current)}</span> / {formatClock(state.duration)}
             </span>
           </div>
           <div className="flex items-center gap-3">
@@ -1076,7 +1076,7 @@ export function PlatformVideoPlayer({
                 title="Legendas (c)"
                 aria-label={track ? 'Desativar legendas' : 'Ativar legendas'}
                 aria-pressed={Boolean(track)}
-                className={cn('relative transition-colors hover:text-accent', track ? 'text-white' : 'text-white/70')}
+                className={cn('relative transition-colors hover:text-white', track ? 'text-white' : 'text-white/70')}
               >
                 <Captions size={19} />
                 {track ? <span className="absolute -bottom-1 left-1/2 h-0.5 w-4 -translate-x-1/2 rounded-full bg-accent" /> : null}
@@ -1088,14 +1088,14 @@ export function PlatformVideoPlayer({
               title="Configurações"
               aria-label="Configurações"
               aria-expanded={Boolean(menu)}
-              className="relative text-white/80 transition-colors hover:text-accent"
+              className="relative text-white/80 transition-colors hover:text-white"
             >
               <Settings size={18} className={cn('transition-transform duration-300', menu && 'rotate-45')} />
               {isHd ? (
                 <span className="absolute -top-1.5 -right-2 rounded bg-accent px-0.5 text-[8px] leading-tight font-bold text-accent-ink">HD</span>
               ) : null}
             </button>
-            <button type="button" onClick={toggleFullscreen} title={fullscreen ? 'Sair da tela cheia (f)' : 'Tela cheia (f)'} aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'} className="text-white/80 transition-colors hover:text-accent">
+            <button type="button" onClick={toggleFullscreen} title={fullscreen ? 'Sair da tela cheia (f)' : 'Tela cheia (f)'} aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'} className="text-white/80 transition-colors hover:text-white">
               {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
             </button>
           </div>
@@ -1153,10 +1153,10 @@ function OptionRow({
       onClick={onClick}
       className={cn('flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-white/10', selected && 'font-semibold')}
     >
-      <span className="flex w-4 justify-center text-accent">{selected ? <Check size={15} /> : null}</span>
+      <span className="flex w-4 justify-center text-white">{selected ? <Check size={15} /> : null}</span>
       <span className="truncate">
         {label}
-        {badge ? <sup className="ml-0.5 text-[9px] font-bold text-accent">{badge}</sup> : null}
+        {badge ? <sup className="ml-0.5 text-[9px] font-bold text-white">{badge}</sup> : null}
       </span>
     </button>
   )

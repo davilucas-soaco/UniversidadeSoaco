@@ -199,7 +199,7 @@ export function NamedListCard({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={`Buscar ${noun}...`}
-              className="w-full bg-transparent text-sm text-ink placeholder:text-muted/60 focus:outline-none"
+              className="w-full bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none"
             />
             {query ? (
               <button type="button" aria-label="Limpar busca" onClick={() => setQuery('')} className="text-muted hover:text-ink">

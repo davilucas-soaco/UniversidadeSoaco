@@ -194,7 +194,7 @@ export function AudiencePicker({
                       }}
                       placeholder="Pesquisar classe…"
                       aria-label="Pesquisar classe"
-                      className="w-full bg-transparent py-0.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none"
+                      className="w-full bg-transparent py-0.5 text-sm text-ink placeholder:text-muted focus:outline-none"
                       autoComplete="off"
                     />
                     {groupQuery ? (
@@ -309,7 +309,7 @@ export function AudiencePicker({
               aria-autocomplete="list"
               aria-activedescendant={open && suggestions[activeIndex] ? `${listId}-${suggestions[activeIndex].id}` : undefined}
               placeholder={selectedUsers.length > 0 ? 'Adicionar mais…' : 'Digite o nome ou e-mail do colaborador…'}
-              className="min-w-[180px] flex-1 bg-transparent py-1 text-sm text-ink placeholder:text-muted/60 focus:outline-none"
+              className="min-w-[180px] flex-1 bg-transparent py-1 text-sm text-ink placeholder:text-muted focus:outline-none"
               autoComplete="off"
             />
           </div>

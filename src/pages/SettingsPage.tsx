@@ -212,7 +212,7 @@ export function SettingsPage() {
                 <item.Icon size={17} className="shrink-0" />
                 <span className="flex-1">{item.label}</span>
                 {typeof count === 'number' ? (
-                  <span className={cn('text-xs tabular-nums', active ? 'text-accent/80' : 'text-muted/70')}>{count}</span>
+                  <span className={cn('text-xs tabular-nums', active ? 'text-accent/80' : 'text-muted')}>{count}</span>
                 ) : null}
               </button>
             )

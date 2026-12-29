@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react'
-import { adminNav, collaboratorNav, navForRole } from '@/data/navigation'
+import { adminNav, collaboratorNav, isNavItemActive, navForRole } from '@/data/navigation'
 import { useSessionUser } from '@/context/AuthContext'
 import { useLayout } from '@/context/LayoutContext'
 import { useDrawerGesture } from '@/hooks/useDrawerGesture'
@@ -33,6 +33,8 @@ function toDockItem(item: NavItem, onSelect?: () => void): FloatingDockItem {
 
 function NavButton({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const Icon = navIcons[item.icon] ?? navIcons.dashboard
+  const location = useLocation()
+  const active = isNavItemActive(item.to, location.pathname, location.search)
 
   return (
     <NavLink
@@ -41,7 +43,8 @@ function NavButton({ item, onNavigate }: { item: NavItem; onNavigate?: () => voi
       end={item.to === '/'}
       title={item.label}
       onClick={onNavigate}
-      className={({ isActive }) => cn('soaco-nav-item', isActive && 'is-active')}
+      aria-current={active ? 'page' : undefined}
+      className={cn('soaco-nav-item', active && 'is-active')}
     >
       <Icon size={20} strokeWidth={1.7} className="soaco-nav-glyph shrink-0" />
       <span className="soaco-nav-label">{item.label}</span>
@@ -136,7 +139,7 @@ export function Sidebar() {
                     <NavButton key={item.to} item={item} onNavigate={closeMobile} />
                   ))}
                 </div>
-                <p className="mx-6 mt-3 inline-flex items-center gap-1.5 text-[11px] text-[#64748b]">
+                <p className="mx-6 mt-3 inline-flex items-center gap-1.5 text-[11px] text-[var(--soaco-sidebar-muted)]">
                   <ShieldCheck size={12} /> Acesso de gestão
                 </p>
               </div>

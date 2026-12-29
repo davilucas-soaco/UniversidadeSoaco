@@ -1,5 +1,8 @@
-import { Award, BadgeCheck, BookOpenText, Medal, RefreshCw, TrendingUp } from 'lucide-react'
-import { useCourseSummary } from '@/context/CatalogContext'
+import { useState } from 'react'
+import { Award, BookOpenText, Medal, RefreshCw, TrendingUp } from 'lucide-react'
+import { useCourseOpener } from '@/components/certificates/useCourseOpener'
+import { DashboardKpiOriginModal, type DashboardKpiKey } from '@/components/dashboard/DashboardKpiOriginModal'
+import { useCatalog, useCourseSummary } from '@/context/CatalogContext'
 import { useDashboardData } from '@/context/DashboardContext'
 import type { CourseSummary } from '@/lib/courseStats'
 import { formatNumber } from '@/lib/format'
@@ -7,7 +10,7 @@ import { cn } from '@/lib/cn'
 import type { DashboardData } from '@/types'
 
 type IndicatorMetric = {
-  key: 'points' | 'completed' | 'progress' | 'score'
+  key: 'points' | 'completed' | 'progress' | 'pending'
   label: string
   value: number | null
   unit: string
@@ -16,7 +19,6 @@ type IndicatorMetric = {
 }
 
 function buildMetrics(summary: CourseSummary, dashboard: DashboardData): IndicatorMetric[] {
-  const percentile = dashboard.ranking.percentile
   return [
     {
       key: 'points',
@@ -43,12 +45,11 @@ function buildMetrics(summary: CourseSummary, dashboard: DashboardData): Indicat
       trend: 'sync',
     },
     {
-      key: 'score',
-      label: 'Aproveitamento',
-      value: dashboard.assessmentAverage,
-      unit: '%',
-      detail:
-        dashboard.assessmentAverage == null ? 'Sem avaliações' : percentile ? `Top ${percentile}%` : 'Fora do ranking',
+      key: 'pending',
+      label: 'Não iniciados',
+      value: summary.pending.length,
+      unit: 'cursos',
+      detail: 'Destinados e ainda não começados',
       trend: 'neutral',
     },
   ]
@@ -58,14 +59,14 @@ const icons: Record<IndicatorMetric['key'], typeof Award> = {
   points: Medal,
   completed: Award,
   progress: BookOpenText,
-  score: BadgeCheck,
+  pending: BookOpenText,
 }
 
 const tone: Record<IndicatorMetric['key'], 'gold' | 'cyan' | 'neutral'> = {
   points: 'gold',
   completed: 'neutral',
   progress: 'cyan',
-  score: 'gold',
+  pending: 'neutral',
 }
 
 const iconBox = {
@@ -80,7 +81,12 @@ function formatValue(value: number | null) {
 }
 
 export function KpiCards() {
-  const metrics = buildMetrics(useCourseSummary(), useDashboardData())
+  const { courses } = useCatalog()
+  const summary = useCourseSummary()
+  const dashboard = useDashboardData()
+  const metrics = buildMetrics(summary, dashboard)
+  const [openCard, setOpenCard] = useState<DashboardKpiKey | null>(null)
+  const { openCourse, element: courseOpener } = useCourseOpener()
 
   return (
     <section id="tour-indicators" className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
@@ -88,10 +94,13 @@ export function KpiCards() {
         const Icon = icons[metric.key]
         const kind = tone[metric.key]
         return (
-          <div
+          <button
             key={metric.key}
+            type="button"
+            onClick={() => setOpenCard(metric.key)}
+            aria-label={`Ver origem de ${metric.label}`}
             className={cn(
-              'flex flex-col justify-between rounded-2xl border border-line bg-elevated p-6 shadow-md transition-all',
+              'flex flex-col justify-between rounded-2xl border border-line bg-elevated p-6 text-left shadow-md transition-all',
               kind === 'gold' ? 'hover:border-accent/40' : 'hover:border-accent-2/30',
             )}
           >
@@ -142,9 +151,18 @@ export function KpiCards() {
                 )}
               </div>
             </div>
-          </div>
+          </button>
         )
       })}
+      <DashboardKpiOriginModal
+        card={openCard}
+        courses={courses}
+        summary={summary}
+        dashboard={dashboard}
+        onClose={() => setOpenCard(null)}
+        onOpenCourse={openCourse}
+      />
+      {courseOpener}
     </section>
   )
 }

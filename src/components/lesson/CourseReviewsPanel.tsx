@@ -127,7 +127,7 @@ export function CourseReviewsPanel({ courseId, readOnly = false }: { courseId: s
                 rows={3}
                 maxLength={1000}
                 placeholder="Conte o que achou do curso (opcional)"
-                className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted/70 focus:border-accent/60 focus:outline-none"
+                className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted focus:border-accent/60 focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 {draft ? (

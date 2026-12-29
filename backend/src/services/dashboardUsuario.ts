@@ -2,7 +2,22 @@ import { prisma } from '../config/prisma.js'
 
 type Periodo = '30d' | '6m' | '12m'
 
-type PontoGrafico = { label: string; points: number; average: number }
+type OrigemPonto = {
+  id: string
+  userName: string
+  courseTitle: string | null
+  reason: string
+  points: number
+  createdAt: string
+}
+
+type PontoGrafico = {
+  label: string
+  points: number
+  average: number
+  sources: OrigemPonto[]
+  teamSources: OrigemPonto[]
+}
 
 export type ItemRanking = {
   id: string
@@ -31,6 +46,16 @@ export type DashboardUsuario = {
     percentile: number | null
   }
   activities: { id: string; type: string; description: string; createdAt: string }[]
+  /** Lançamentos que somam a pontuação acumulada. */
+  pointSources: OrigemPonto[]
+  /** Notas que formam o aproveitamento. */
+  assessmentSources: {
+    id: string
+    courseTitle: string
+    lessonTitle: string
+    score: number
+    answeredAt: string
+  }[]
 }
 
 type Faixa = { label: string; inicio: Date; fim: Date }
@@ -83,7 +108,7 @@ export async function montarDashboard(usuarioId: string, agora = new Date()): Pr
   const inicio12Meses = new Date(agora.getFullYear(), agora.getMonth() - 11, 1)
   const inicioSemana = new Date(agora.getTime() - 7 * DIA_MS)
 
-  const [usuario, totalPontos, mediaAvaliacoes, estudoSemana, participantes, eventos, concluidos, atividades] =
+  const [usuario, totalPontos, mediaAvaliacoes, estudoSemana, participantes, eventos, concluidos, atividades, meusPontos, avaliacoes] =
     await Promise.all([
       prisma.usuario.findUniqueOrThrow({
         where: { id: usuarioId },
@@ -101,7 +126,16 @@ export async function montarDashboard(usuarioId: string, agora = new Date()): Pr
       }),
       prisma.pontuacaoEvento.findMany({
         where: { criadoEm: { gte: inicio12Meses }, usuario: { ativo: true } },
-        select: { usuarioId: true, pontos: true, criadoEm: true },
+        select: {
+          id: true,
+          usuarioId: true,
+          pontos: true,
+          motivo: true,
+          criadoEm: true,
+          usuario: { select: { nome: true } },
+          curso: { select: { titulo: true } },
+        },
+        orderBy: { criadoEm: 'desc' },
       }),
       prisma.matricula.groupBy({ by: ['usuarioId'], where: { status: 'concluido' }, _count: { _all: true } }),
       prisma.atividade.findMany({
@@ -109,21 +143,66 @@ export async function montarDashboard(usuarioId: string, agora = new Date()): Pr
         orderBy: { criadoEm: 'desc' },
         take: 5,
       }),
+      prisma.pontuacaoEvento.findMany({
+        where: { usuarioId },
+        select: {
+          id: true,
+          pontos: true,
+          motivo: true,
+          criadoEm: true,
+          usuario: { select: { nome: true } },
+          curso: { select: { titulo: true } },
+        },
+        orderBy: { criadoEm: 'desc' },
+      }),
+      prisma.avaliacaoResultado.findMany({
+        where: { usuarioId },
+        select: {
+          id: true,
+          nota: true,
+          respondidoEm: true,
+          aula: { select: { titulo: true, modulo: { select: { curso: { select: { titulo: true } } } } } },
+        },
+        orderBy: { respondidoEm: 'desc' },
+      }),
     ])
 
   const idsEquipe = new Set(participantes.map((item) => item.id))
   const tamanhoEquipe = Math.max(1, participantes.length)
 
+  const origem = (evento: (typeof eventos)[number]): OrigemPonto => ({
+    id: evento.id,
+    userName: evento.usuario.nome,
+    courseTitle: evento.curso?.titulo ?? null,
+    reason: evento.motivo,
+    points: evento.pontos,
+    createdAt: evento.criadoEm.toISOString(),
+  })
+
   const serie = (faixas: Faixa[]): PontoGrafico[] =>
     faixas.map((faixa) => {
       let meus = 0
       let equipe = 0
+      const sources: OrigemPonto[] = []
+      const teamSources: OrigemPonto[] = []
       for (const evento of eventos) {
         if (evento.criadoEm < faixa.inicio || evento.criadoEm >= faixa.fim) continue
-        if (evento.usuarioId === usuarioId) meus += evento.pontos
-        if (idsEquipe.has(evento.usuarioId)) equipe += evento.pontos
+        if (evento.usuarioId === usuarioId) {
+          meus += evento.pontos
+          sources.push(origem(evento))
+        }
+        if (idsEquipe.has(evento.usuarioId)) {
+          equipe += evento.pontos
+          teamSources.push(origem(evento))
+        }
       }
-      return { label: faixa.label, points: meus, average: Math.round(equipe / tamanhoEquipe) }
+      return {
+        label: faixa.label,
+        points: meus,
+        average: Math.round(equipe / tamanhoEquipe),
+        sources,
+        teamSources,
+      }
     })
 
   const pontosNoMes = new Map<string, number>()
@@ -175,6 +254,21 @@ export async function montarDashboard(usuarioId: string, agora = new Date()): Pr
       type: item.tipo,
       description: item.descricao,
       createdAt: item.criadoEm.toISOString(),
+    })),
+    pointSources: meusPontos.map((evento) => ({
+      id: evento.id,
+      userName: evento.usuario.nome,
+      courseTitle: evento.curso?.titulo ?? null,
+      reason: evento.motivo,
+      points: evento.pontos,
+      createdAt: evento.criadoEm.toISOString(),
+    })),
+    assessmentSources: avaliacoes.map((item) => ({
+      id: item.id,
+      courseTitle: item.aula.modulo.curso.titulo,
+      lessonTitle: item.aula.titulo,
+      score: item.nota,
+      answeredAt: item.respondidoEm.toISOString(),
     })),
   }
 }

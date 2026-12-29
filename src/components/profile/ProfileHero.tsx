@@ -4,7 +4,6 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { useCourseSummary } from '@/context/CatalogContext'
-import { useDashboardData } from '@/context/DashboardContext'
 import { useFeedback } from '@/context/FeedbackContext'
 import { useProfile } from '@/context/ProfileContext'
 import { cn } from '@/lib/cn'
@@ -14,8 +13,6 @@ import { profileFieldClass } from './fields'
 export function ProfileHero() {
   const { profile, initials, jobTitle, sector, updateProfile, setPhoto } = useProfile()
   const summary = useCourseSummary()
-  const { assessmentAverage } = useDashboardData()
-  const rating = assessmentAverage == null ? '—' : (assessmentAverage / 20).toFixed(1).replace('.', ',')
   const { showToast } = useFeedback()
   const inputRef = useRef<HTMLInputElement>(null)
   const [editing, setEditing] = useState(false)
@@ -89,9 +86,9 @@ export function ProfileHero() {
       </div>
 
       <div className="relative px-5 pb-6 sm:px-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="-mt-14 flex flex-col gap-4 sm:-mt-16 sm:flex-row sm:items-end">
-            <div className="relative w-max">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            <div className="relative -mt-14 w-max sm:-mt-16">
               <button
                 type="button"
                 onClick={() => setViewingPhoto(true)}
@@ -132,7 +129,7 @@ export function ProfileHero() {
               />
             </div>
 
-            <div className="pb-1">
+            <div className="min-w-0 sm:pt-4">
               <div className="flex items-center gap-2">
                 <h1 className="font-display text-2xl font-bold tracking-tight text-ink">{profile.name}</h1>
                 <BadgeCheck size={18} className="text-accent" />
@@ -151,17 +148,17 @@ export function ProfileHero() {
             </div>
           </div>
 
-          <Button variant="secondary" icon={<Pencil size={15} />} onClick={openEdit} className="self-start sm:self-auto">
+          <Button variant="secondary" icon={<Pencil size={15} />} onClick={openEdit} className="self-start sm:mt-4">
             Editar perfil
           </Button>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4">
           {[
             { value: `${summary.studiedHours}h`, label: 'Horas de estudo' },
             { value: String(summary.completed.length), label: 'Cursos concluídos' },
             { value: String(summary.inProgress.length), label: 'Em andamento' },
-            { value: `${rating} / 5,0`, label: 'Aproveitamento' },
+            { value: String(summary.pending.length), label: 'Não iniciados' },
           ].map((item) => (
             <div key={item.label} className="bg-elevated px-4 py-4 text-center sm:py-5">
               <p className="font-display text-2xl font-bold tracking-tight text-ink">{item.value}</p>
