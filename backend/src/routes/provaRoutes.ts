@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { prisma } from '../config/prisma.js'
 import { perguntasParaCriar, provaInclude, provaParaGestao, provaSchema } from '../services/provas.js'
+import { requirePasswordConfirmation } from '../middleware/requirePasswordConfirmation.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = Router()
@@ -97,6 +98,7 @@ router.put(
 
 router.delete(
   '/:id',
+  requirePasswordConfirmation,
   asyncHandler(async (req, res) => {
     const usos = (await usosDasProvas([req.params.id])).get(req.params.id) ?? []
     if (usos.length > 0) {

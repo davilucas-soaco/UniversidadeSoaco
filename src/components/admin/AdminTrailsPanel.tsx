@@ -47,10 +47,10 @@ export function AdminTrailsPanel() {
     void load()
   }, [load])
 
-  const removeTrail = async () => {
+  const removeTrail = async (confirmation: string) => {
     if (!removing) return
     try {
-      await trailAdminApi.remove(removing.id)
+      await trailAdminApi.remove(removing.id, confirmation)
       setTrails((current) => current?.filter((item) => item.id !== removing.id) ?? current)
       reloadCatalog()
       showToast(`"${removing.title}" foi excluída.`)
@@ -250,6 +250,7 @@ export function AdminTrailsPanel() {
         confirmLabel="Excluir"
         confirmIcon={<Trash2 size={16} />}
         onCancel={() => setRemoving(null)}
+        requirePassword
         onConfirm={removeTrail}
       >
         <p>

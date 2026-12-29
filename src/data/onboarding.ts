@@ -141,7 +141,7 @@ const coursesTour: OnboardingTourDefinition = {
     {
       id: 'actions',
       title: 'Atalhos',
-      description: '"Certificados" mostra os cursos concluídos.',
+      description: '"Certificados" abre a lista dos certificados emitidos.',
       element: tour('courses-actions'),
       position: 'left',
     },
@@ -463,7 +463,7 @@ const indicatorsTour: OnboardingTourDefinition = {
     {
       id: 'charts',
       title: 'Gráficos',
-      description: 'A distribuição mostra a situação das destinações. Clique em uma barra para ver a origem dos dados. Ao lado, aparecem os alunos mais engajados do recorte.',
+      description: 'A distribuição mostra a situação das destinações. Clique em uma barra ou em um aluno para ver a origem dos dados.',
       element: tour('indicators-charts'),
       position: 'top',
     },

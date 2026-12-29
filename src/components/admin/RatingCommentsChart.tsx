@@ -12,7 +12,7 @@ type Comment = AdminIndicators['comments'][number]
 
 function Stars({ value, size = 12 }: { value: number; size?: number }) {
   return (
-    <span className="inline-flex items-center gap-0.5 text-accent-2" aria-hidden="true">
+    <span className="inline-flex items-center gap-0.5 text-star" aria-hidden="true">
       {[1, 2, 3, 4, 5].map((star) => (
         <Star key={star} size={size} fill={star <= Math.round(value) ? 'currentColor' : 'transparent'} />
       ))}
@@ -156,7 +156,7 @@ export function RatingCommentsChart({ data }: { data: AdminIndicators }) {
                 <div key={item.stars} className="flex items-center gap-3 text-xs">
                   <span className="flex w-12 shrink-0 items-center gap-1 font-display font-semibold text-ink">
                     {item.stars}
-                    <Star size={11} className="text-accent-2" fill="currentColor" />
+                    <Star size={11} className="text-star" fill="currentColor" />
                   </span>
                   <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-line">
                     <div

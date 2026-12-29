@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn'
 
 function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return (
-    <div className="flex items-center gap-0.5 text-accent" aria-label={`${value} de 5 estrelas`}>
+    <div className="flex items-center gap-0.5 text-star" aria-label={`${value} de 5 estrelas`}>
       {[1, 2, 3, 4, 5].map((star) => (
         <Star key={star} size={size} fill={star <= Math.round(value) ? 'currentColor' : 'transparent'} />
       ))}
@@ -105,7 +105,7 @@ export function CourseReviewsPanel({ courseId, readOnly = false }: { courseId: s
             <span className="font-display text-sm font-semibold text-ink">
               Sua avaliação{data.mine && !draft ? <span className="ml-2 text-xs font-normal text-muted">enviada</span> : null}
             </span>
-            <div className="flex items-center gap-1 text-accent">
+            <div className="flex items-center gap-1 text-star">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}

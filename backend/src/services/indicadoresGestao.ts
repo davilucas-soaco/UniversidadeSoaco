@@ -372,7 +372,7 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
       assignedCount: number
       startedCount: number
       completedCount: number
-      startedProgressSum: number
+      progressSum: number
       lastAccessAt: Date | null
     }
   >()
@@ -384,14 +384,12 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
       assignedCount: 0,
       startedCount: 0,
       completedCount: 0,
-      startedProgressSum: 0,
+      progressSum: 0,
       lastAccessAt: null,
     }
     atual.assignedCount += 1
-    if (par.status !== 'pendente') {
-      atual.startedCount += 1
-      atual.startedProgressSum += par.progresso
-    }
+    atual.progressSum += par.progresso
+    if (par.status !== 'pendente') atual.startedCount += 1
     if (par.status === 'concluido') atual.completedCount += 1
     const acesso = matriculaPorPar.get(`${par.usuario.id}:${par.cursoId}`)?.ultimoAcessoEm ?? null
     if (acesso && (!atual.lastAccessAt || acesso > atual.lastAccessAt)) atual.lastAccessAt = acesso
@@ -406,15 +404,14 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
       assignedCount: item.assignedCount,
       startedCount: item.startedCount,
       completedCount: item.completedCount,
-      averageProgress: item.startedCount === 0 ? 0 : Math.round(item.startedProgressSum / item.startedCount),
+      averageProgress:
+        item.assignedCount === 0 ? 0 : Math.round((item.progressSum / item.assignedCount) * 100) / 100,
       lastAccessAt: item.lastAccessAt?.toISOString() ?? null,
     }))
     .sort(
       (a, b) =>
-        b.studyMinutes - a.studyMinutes ||
-        b.completedCount - a.completedCount ||
-        b.startedCount - a.startedCount ||
         b.averageProgress - a.averageProgress ||
+        b.completedCount - a.completedCount ||
         (b.lastAccessAt ?? '').localeCompare(a.lastAccessAt ?? '') ||
         a.userName.localeCompare(b.userName, 'pt-BR'),
     )

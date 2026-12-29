@@ -12,6 +12,12 @@ import { atualizarCargaHoraria, segundosDeDocumentoSalvo, segundosDeLeitura, seg
 import { urlCapa } from '../utils/capaUrl.js'
 import { etapaInclude, montarArvore, unidadesDoCurso, type EtapaArvore } from '../services/etapasCurso.js'
 import { avisarNovosDestinatarios, destinatariosDoCurso, novos } from '../services/notificacaoCursos.js'
+import {
+  consumeConfirmation,
+  courseEditConfirmation,
+  rejectWithoutConfirmation,
+  requirePasswordConfirmation,
+} from '../middleware/requirePasswordConfirmation.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { chaveDestino, prazoEmDiasUteis } from '../utils/diasUteis.js'
 import { lerVideo } from '../utils/video.js'
@@ -447,6 +453,18 @@ async function salvarCurso(req: Request, res: Response, cursoId: string | null) 
     res.status(400).json({ error: 'Uma das provas escolhidas não existe mais. Escolha outra prova.' })
     return
   }
+  let confirmacao: string | null = null
+  if (cursoId) {
+    const mantidos = new Set(input.stages.flatMap((etapa) => [etapa, ...etapa.children]).map((etapa) => etapa.id))
+    const existentes = await prisma.cursoEtapa.findMany({ where: { cursoId }, select: { id: true } })
+    if (existentes.some((etapa) => !mantidos.has(etapa.id))) {
+      confirmacao = courseEditConfirmation(req, cursoId)
+      if (!confirmacao) {
+        rejectWithoutConfirmation(res)
+        return
+      }
+    }
+  }
   const antes = cursoId ? await destinatariosDoCurso(cursoId) : new Set<string>()
   const capa = await resolverCapa(cursoId, input)
   try {
@@ -459,6 +477,7 @@ async function salvarCurso(req: Request, res: Response, cursoId: string | null) 
       const salvo = await tx.curso.findUniqueOrThrow({ where: { id }, include: cursoInclude })
       return { curso: salvo, ...etapas }
     })
+    if (confirmacao) consumeConfirmation(confirmacao)
     removerArquivos(arquivosRemovidos)
     try {
       await atualizarCargaHoraria(curso.id)
@@ -523,6 +542,7 @@ router.patch(
 
 router.delete(
   '/:id',
+  requirePasswordConfirmation,
   asyncHandler(async (req, res) => {
     try {
       await prisma.curso.delete({ where: { id: req.params.id } })

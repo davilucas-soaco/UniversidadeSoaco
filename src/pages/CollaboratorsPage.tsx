@@ -118,9 +118,9 @@ export function CollaboratorsPage() {
     [replaceUser, showToast],
   )
 
-  const removeUser = async (user: AdminUser) => {
+  const removeUser = async (user: AdminUser, confirmation: string) => {
     try {
-      await adminApi.deleteUser(user.id)
+      await adminApi.deleteUser(user.id, confirmation)
       setData((current) => (current ? { ...current, users: current.users.filter((item) => item.id !== user.id) } : current))
       showToast(`${user.name} foi excluído.`)
       setConfirm(null)
@@ -361,9 +361,10 @@ export function CollaboratorsPage() {
             confirmLabel={confirm?.action === 'delete' ? 'Excluir' : 'Desativar'}
             confirmIcon={confirm?.action === 'delete' ? <Trash2 size={16} /> : <Power size={16} />}
             onCancel={() => setConfirm(null)}
-            onConfirm={() => {
+            requirePassword={confirm?.action === 'delete'}
+            onConfirm={(confirmation) => {
               if (!confirm) return
-              return confirm.action === 'delete' ? removeUser(confirm.user) : setActive(confirm.user, false)
+              return confirm.action === 'delete' ? removeUser(confirm.user, confirmation) : setActive(confirm.user, false)
             }}
           >
             {confirm?.action === 'delete' ? (

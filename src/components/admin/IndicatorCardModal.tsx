@@ -5,7 +5,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Modal } from '@/components/ui/Modal'
 import type { AdminIndicators } from '@/lib/adminApi'
 import type { CertificateData } from '@/lib/certificate'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatPercent } from '@/lib/format'
 
 const NO_CATEGORY = '(Sem categoria)'
 const NO_COMMENT = '(Sem comentário)'
@@ -29,10 +29,12 @@ function categoryLabel(value: string) {
 
 export function IndicatorCardModal({
   card,
+  engagedId,
   data,
   onClose,
 }: {
   card: IndicatorCardKey | null
+  engagedId?: string | null
   data: AdminIndicators
   onClose: () => void
 }) {
@@ -301,6 +303,13 @@ export function IndicatorCardModal({
 
   const completedRows = data.assignments.filter((row) => row.status === 'concluido')
   const inProgressRows = data.assignments.filter((row) => row.status === 'em_andamento')
+  const engagedStudent = engagedId ? data.engaged.find((item) => item.id === engagedId) ?? null : null
+  const engagedRows = engagedStudent
+    ? data.assignments.filter((row) => row.id.startsWith(`${engagedStudent.id}:`))
+    : []
+  const engagedCompleted = engagedRows.filter((row) => row.status === 'concluido').length
+  const engagedInProgress = engagedRows.filter((row) => row.status === 'em_andamento').length
+  const engagedPending = engagedRows.filter((row) => row.status === 'pendente').length
 
   const titles: Record<IndicatorCardKey, { title: string; summary: string }> = {
     concluido: {
@@ -336,11 +345,38 @@ export function IndicatorCardModal({
   }
 
   const current = card ? titles[card] : null
+  const engagedSummary = engagedStudent
+    ? `Progresso médio de ${formatPercent(engagedStudent.averageProgress)} em ${engagedRows.length} ${engagedRows.length === 1 ? 'curso destinado' : 'cursos destinados'}. ${engagedCompleted} ${engagedCompleted === 1 ? 'concluído' : 'concluídos'}, ${engagedInProgress} em andamento e ${engagedPending} sem início.`
+    : null
 
   return (
     <>
-    <Modal open={Boolean(card) && viewing === null} title={current?.title ?? 'Indicador'} onClose={closeList} width="max-w-5xl">
-      {card && current ? (
+    <Modal
+      open={(Boolean(card) || Boolean(engagedStudent)) && viewing === null}
+      title={engagedStudent?.userName ?? current?.title ?? 'Indicador'}
+      onClose={closeList}
+      width="max-w-5xl"
+    >
+      {engagedStudent && engagedSummary ? (
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted">{engagedSummary}</p>
+          <DataTable
+            rows={engagedRows}
+            columns={assignmentColumns}
+            rowKey={(row) => row.id}
+            search={{
+              placeholder: 'Buscar curso ou categoria...',
+              text: (row) => `${row.courseTitle} ${row.category}`,
+            }}
+            initialSort={{ key: 'courseTitle', direction: 'asc' }}
+            emptyMessage="Nenhum curso destinado a este aluno neste recorte."
+            itemLabel={{ singular: 'curso', plural: 'cursos' }}
+            minWidth="720px"
+            dense
+          />
+        </div>
+      ) : null}
+      {card && current && !engagedStudent ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-muted">{current.summary}</p>
           {card === 'concluido' || card === 'emAndamento' ? (

@@ -38,10 +38,10 @@ export function ExamsCard() {
     void load()
   }, [load])
 
-  const remove = async () => {
+  const remove = async (confirmation: string) => {
     if (!removing) return
     try {
-      await adminApi.deleteExam(removing.id)
+      await adminApi.deleteExam(removing.id, confirmation)
       setExams((current) => current?.filter((exam) => exam.id !== removing.id) ?? current)
       showToast(`Prova "${removing.title}" excluída.`)
       setRemoving(null)
@@ -203,6 +203,7 @@ export function ExamsCard() {
         confirmLabel="Excluir"
         confirmIcon={<Trash2 size={16} />}
         onCancel={() => setRemoving(null)}
+        requirePassword
         onConfirm={remove}
       >
         <p>

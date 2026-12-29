@@ -1,13 +1,24 @@
 import { useMemo, useState } from 'react'
 import { Eye } from 'lucide-react'
 import { CertificateModal } from '@/components/certificates/CertificateModal'
+import { AmigacoPose } from '@/components/ui/AmigacoPose'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Modal } from '@/components/ui/Modal'
 import { useSessionUser } from '@/context/AuthContext'
-import { certificateFor, type CertificateData } from '@/lib/certificate'
+import { certificateFor, trailCertificateFor, type CertificateData } from '@/lib/certificate'
 import type { CourseSummary } from '@/lib/courseStats'
 import { formatDate, formatMinutes } from '@/lib/format'
-import type { Course } from '@/types'
+import type { Course, LearnerTrail } from '@/types'
+
+type UserCertificateRow = {
+  id: string
+  kind: 'Curso' | 'Trilha'
+  title: string
+  category: string
+  code: string
+  issuedAt: string
+  certificate: CertificateData
+}
 
 export type CourseKpiKey = 'em_andamento' | 'nao_iniciados' | 'certificados' | 'meta' | 'concluidos'
 
@@ -42,19 +53,49 @@ function dateValue(iso?: string) {
 export function CourseKpiOriginModal({
   card,
   courses,
+  trails = [],
   summary,
   onClose,
   onOpenCourse,
 }: {
   card: CourseKpiKey | null
   courses: Course[]
+  trails?: LearnerTrail[]
   summary: CourseSummary
   onClose: () => void
   onOpenCourse?: (course: Course) => void
 }) {
   const user = useSessionUser()
   const [viewing, setViewing] = useState<CertificateData | null>(null)
-  const certificates = courses.filter((course) => course.certificate?.code)
+  const certificates = useMemo<UserCertificateRow[]>(() => {
+    const courseRows = courses.flatMap((course) => {
+      const certificate = certificateFor(course, user.name)
+      if (!certificate) return []
+      return [{
+        id: `curso:${course.id}`,
+        kind: 'Curso' as const,
+        title: course.title,
+        category: course.category,
+        code: certificate.code,
+        issuedAt: certificate.issuedAt,
+        certificate,
+      }]
+    })
+    const trailRows = trails.flatMap((trail) => {
+      const certificate = trailCertificateFor(trail, user.name)
+      if (!certificate) return []
+      return [{
+        id: `trilha:${trail.id}`,
+        kind: 'Trilha' as const,
+        title: trail.title,
+        category: 'Trilha',
+        code: certificate.code,
+        issuedAt: certificate.issuedAt,
+        certificate,
+      }]
+    })
+    return [...courseRows, ...trailRows]
+  }, [courses, trails, user.name])
 
   const close = () => {
     setViewing(null)
@@ -156,59 +197,60 @@ export function CourseKpiOriginModal({
     [courseColumns],
   )
 
-  const certificateColumns = useMemo<DataTableColumn<Course>[]>(
+  const certificateColumns = useMemo<DataTableColumn<UserCertificateRow>[]>(
     () => [
       {
-        key: 'studentName',
-        header: 'Aluno',
-        filterValues: () => [user.name],
-        render: () => <span className="font-medium text-ink">{user.name}</span>,
+        key: 'kind',
+        header: 'Tipo',
+        filterValues: (row) => [row.kind],
+        render: (row) => row.kind,
       },
       {
         key: 'title',
-        header: 'Curso',
-        filterValues: (course) => [course.title],
-        render: (course) => <span className="font-medium text-ink">{course.title}</span>,
+        header: 'Título',
+        filterValues: (row) => [row.title],
+        render: (row) => <span className="font-medium text-ink">{row.title}</span>,
+      },
+      {
+        key: 'category',
+        header: 'Categoria',
+        filterValues: (row) => [row.category],
+        render: (row) => row.category,
       },
       {
         key: 'code',
         header: 'Código',
-        filterValues: (course) => [course.certificate?.code ?? ''],
-        render: (course) => course.certificate?.code ?? '—',
+        filterValues: (row) => [row.code],
+        render: (row) => row.code,
       },
       {
         key: 'issuedAt',
         header: 'Emitido em',
-        filterValues: (course) => [course.certificate?.issuedAt ? formatDate(course.certificate.issuedAt) : NO_DATE],
-        sortValue: (course) => dateValue(course.certificate?.issuedAt),
-        emptyValues: [NO_DATE],
-        render: (course) => (course.certificate?.issuedAt ? formatDate(course.certificate.issuedAt) : '—'),
+        filterValues: (row) => [formatDate(row.issuedAt)],
+        sortValue: (row) => dateValue(row.issuedAt),
+        render: (row) => formatDate(row.issuedAt),
       },
       {
         key: 'actions',
         header: 'Ações',
         align: 'right',
-        render: (course) => {
-          const certificate = certificateFor(course, user.name)
-          if (!certificate) return null
-          return (
-            <button
-              type="button"
-              title="Visualizar certificado"
-              aria-label={`Visualizar certificado de ${course.title}`}
-              onClick={(event) => {
-                event.stopPropagation()
-                setViewing(certificate)
-              }}
-              className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
-            >
-              <Eye size={16} />
-            </button>
-          )
-        },
+        render: (row) => (
+          <button
+            type="button"
+            title="Visualizar certificado"
+            aria-label={`Visualizar certificado de ${row.title}`}
+            onClick={(event) => {
+              event.stopPropagation()
+              setViewing(row.certificate)
+            }}
+            className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
+          >
+            <Eye size={16} />
+          </button>
+        ),
       },
     ],
-    [user.name],
+    [],
   )
 
   const content = (() => {
@@ -242,11 +284,11 @@ export function CourseKpiOriginModal({
         title: 'Certificados',
         summary:
           certificates.length === 0
-            ? 'Nenhum certificado foi emitido ainda.'
-            : `${certificates.length} ${certificates.length === 1 ? 'certificado emitido' : 'certificados emitidos'} a partir dos cursos concluídos.`,
+            ? 'Você ainda não tem certificado emitido.'
+            : `${certificates.length} ${certificates.length === 1 ? 'certificado emitido para você' : 'certificados emitidos para você'}.`,
         rows: certificates,
         columns: certificateColumns,
-        empty: 'Nenhum certificado emitido.',
+        empty: 'Nenhum certificado emitido para você.',
       }
     }
     if (card === 'meta') {
@@ -275,22 +317,46 @@ export function CourseKpiOriginModal({
       <Modal open={Boolean(card) && viewing === null} title={content?.title ?? 'Indicador'} onClose={close} width="max-w-5xl">
         {content ? (
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-muted">{content.summary}</p>
-            <DataTable
-              rows={content.rows}
-              columns={content.columns}
-              rowKey={(course) => course.id}
-              search={{
-                placeholder: 'Buscar curso...',
-                text: (course) => `${user.name} ${course.title} ${course.category} ${course.certificate?.code ?? ''}`,
-              }}
-              initialSort={{ key: 'title', direction: 'asc' }}
-              emptyMessage={content.empty}
-              itemLabel={{ singular: 'curso', plural: 'cursos' }}
-              minWidth="720px"
-              dense
-              onRowClick={onOpenCourse}
-            />
+            {card === 'certificados' ? (
+              <div className="flex items-center gap-4 overflow-hidden rounded-xl border border-line bg-fill pl-4">
+                <p className="flex-1 py-3 text-sm text-muted">{content.summary}</p>
+                <AmigacoPose pose="certificado" className="mr-3 mt-2 h-16 shrink-0 self-end object-bottom" />
+              </div>
+            ) : (
+              <p className="text-sm text-muted">{content.summary}</p>
+            )}
+            {card === 'certificados' ? (
+              <DataTable
+                rows={certificates}
+                columns={certificateColumns}
+                rowKey={(row) => row.id}
+                search={{
+                  placeholder: 'Buscar certificado...',
+                  text: (row) => `${row.title} ${row.category} ${row.code}`,
+                }}
+                initialSort={{ key: 'issuedAt', direction: 'desc' }}
+                emptyMessage="Nenhum certificado emitido para você."
+                itemLabel={{ singular: 'certificado', plural: 'certificados' }}
+                minWidth="720px"
+                dense
+              />
+            ) : (
+              <DataTable
+                rows={content.rows as Course[]}
+                columns={content.columns as DataTableColumn<Course>[]}
+                rowKey={(course) => course.id}
+                search={{
+                  placeholder: 'Buscar curso...',
+                  text: (course) => `${course.title} ${course.category}`,
+                }}
+                initialSort={{ key: 'title', direction: 'asc' }}
+                emptyMessage={content.empty}
+                itemLabel={{ singular: 'curso', plural: 'cursos' }}
+                minWidth="720px"
+                dense
+                onRowClick={onOpenCourse}
+              />
+            )}
           </div>
         ) : null}
       </Modal>

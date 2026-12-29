@@ -44,6 +44,7 @@ html[data-theme='light'] {
   --soaco-accent: #1e22aa;
   --soaco-accent-strong: #3236c4;
   --soaco-accent-2: #7a5600;
+  --soaco-star: #ffad00;
   --soaco-accent-ink: #ffffff;
   --soaco-danger: #e11d48;
   --soaco-success: #0a6b49;
@@ -80,6 +81,7 @@ html[data-theme='dark'] {
   --soaco-accent: #3b82f6;
   --soaco-accent-strong: #60a5fa;
   --soaco-accent-2: #2563eb;
+  --soaco-star: #ffad00;
   --soaco-accent-ink: #ffffff;
   --soaco-danger: #fb7185;
   --soaco-success: #34d399;
@@ -116,6 +118,7 @@ html[data-theme='dark'] {
   --color-accent: var(--soaco-accent);
   --color-accent-strong: var(--soaco-accent-strong);
   --color-accent-2: var(--soaco-accent-2);
+  --color-star: var(--soaco-star);
   --color-accent-ink: var(--soaco-accent-ink);
   --color-podium-gold: var(--soaco-podium-gold);
   --color-podium-silver: var(--soaco-podium-silver);
@@ -591,10 +594,37 @@ body.soaco-touring [id^='tour-'] {
 }
 
 .soaco-tour .introjs-tooltiptext {
+  display: flow-root;
   font-size: 14px;
   line-height: 1.65;
   color: #4a5562;
   cursor: default;
+}
+
+.soaco-tour .introjs-tooltiptext::before {
+  content: '';
+  float: right;
+  width: 66px;
+  aspect-ratio: 694 / 790;
+  margin: 0 0 4px 12px;
+  background: url('/mascot/poses/amigaco-guia.png?v=4') center / contain no-repeat;
+}
+
+@media (max-width: 639px) {
+  /* The drawer and a tooltip positioned at its side don't fit together on a phone. */
+  body.soaco-tour-aside-focus .soaco-tour {
+    position: fixed;
+    inset: auto 12px 12px !important;
+    width: min(352px, calc(100vw - 24px));
+    min-width: 0;
+    max-height: calc(100dvh - 24px);
+    margin-inline: auto;
+    overflow: auto;
+  }
+
+  body.soaco-tour-aside-focus .soaco-tour .introjs-arrow {
+    display: none;
+  }
 }
 
 .soaco-tour .introjs-tooltipbuttons {

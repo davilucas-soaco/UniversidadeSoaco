@@ -24,7 +24,7 @@ type NamedListCardProps = {
   items: NamedItem[]
   onCreate: (name: string, description: string | null) => Promise<void>
   onUpdate: (id: number, name: string, description: string | null) => Promise<void>
-  onDelete: (id: number) => Promise<void>
+  onDelete: (id: number, confirmation: string) => Promise<void>
 }
 
 type FormState = { mode: 'create' } | { mode: 'edit'; item: NamedItem }
@@ -165,10 +165,10 @@ export function NamedListCard({
     closeForm()
   }
 
-  const confirmDelete = async () => {
+  const confirmDelete = async (confirmation: string) => {
     if (!removing) return
     try {
-      await onDelete(removing.id)
+      await onDelete(removing.id, confirmation)
       showToast(`${Noun} "${removing.name}" ${f ? 'excluída' : 'excluído'}.`)
       setRemoving(null)
     } catch (caught) {
@@ -282,6 +282,7 @@ export function NamedListCard({
         confirmLabel="Excluir"
         confirmIcon={<Trash2 size={16} />}
         onCancel={() => setRemoving(null)}
+        requirePassword
         onConfirm={confirmDelete}
       >
         <p>

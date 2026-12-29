@@ -83,9 +83,18 @@ export function AssignAudienceDialog({
 
   return (
     <Modal open={Boolean(target)} title={target ? `Destinar ${target.title}` : 'Destinar'} onClose={saving ? () => undefined : onClose} width="max-w-3xl">
-      <p className="text-sm text-muted">
-        Escolha quem recebe {noun}. O cadastro do conteúdo continua como está.
-      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-sm text-muted">
+          Escolha quem recebe {noun}. O cadastro do conteúdo continua como está.
+        </p>
+        {options ? (
+          <span className="shrink-0 text-xs text-muted" aria-live="polite">
+            {reach === 0
+              ? 'Ninguém selecionado'
+              : `${reach} colaborador${reach > 1 ? 'es recebem' : ' recebe'} ${noun}`}
+          </span>
+        ) : null}
+      </div>
       {optionsError ? <p className="mt-4 text-sm text-danger">{optionsError}</p> : null}
       {!options && !optionsError ? (
         <div className="flex justify-center py-10">
@@ -93,12 +102,7 @@ export function AssignAudienceDialog({
         </div>
       ) : null}
       {options ? (
-        <div className="mt-5 flex flex-col gap-5">
-          <div className="flex justify-end text-xs text-muted">
-            {reach === 0
-              ? 'Ninguém selecionado'
-              : `${reach} colaborador${reach > 1 ? 'es recebem' : ' recebe'} ${noun}`}
-          </div>
+        <div className="mt-4 flex flex-col gap-5">
           <AudiencePicker options={options} value={audience} onChange={setAudience} />
           <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">

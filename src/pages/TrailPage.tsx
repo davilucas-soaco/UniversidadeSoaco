@@ -4,6 +4,7 @@ import { BadgeCheck, CheckCircle2, ChevronRight, Clock3, GraduationCap, ListOrde
 import { CertificateModal } from '@/components/certificates/CertificateModal'
 import { CourseCover } from '@/components/content/CourseCover'
 import { DeadlineLockNotice } from '@/components/content/DeadlineLockNotice'
+import { AmigacoPose } from '@/components/ui/AmigacoPose'
 import { BackButton } from '@/components/ui/BackButton'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -127,7 +128,7 @@ export function TrailPage() {
       </nav>
 
       <Card data-tour="trail-hero" className="mb-6 overflow-hidden">
-        <div className="flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-6 p-5 sm:gap-x-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto_16rem] xl:grid-cols-[minmax(0,1fr)_auto_18rem]">
           <div className="min-w-0 max-w-2xl">
             <p className="flex items-center gap-1.5 font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
               <Route size={14} /> Trilha de cursos
@@ -156,7 +157,12 @@ export function TrailPage() {
             </div>
           </div>
 
-          <div className="flex w-full shrink-0 flex-col gap-3 lg:w-72">
+          <AmigacoPose
+            pose={done ? 'celebracao' : 'estudo'}
+            className="h-20 object-bottom sm:h-28 xl:h-36"
+          />
+
+          <div className="col-span-2 flex w-full flex-col gap-3 lg:col-span-1">
             <div>
               <div className="mb-1.5 flex items-center justify-between text-xs">
                 <span className="text-muted">

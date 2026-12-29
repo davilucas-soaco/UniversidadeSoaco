@@ -114,8 +114,8 @@ export function SettingsPage() {
             const updated = await adminApi.updateClass(id, name, description)
             setClasses((current) => (current ?? []).map((item) => (item.id === id ? updated : item)).sort(byName))
           }}
-          onDelete={async (id) => {
-            await adminApi.deleteClass(id)
+          onDelete={async (id, confirmation) => {
+            await adminApi.deleteClass(id, confirmation)
             setClasses((current) => (current ?? []).filter((item) => item.id !== id))
           }}
         />
@@ -145,8 +145,8 @@ export function SettingsPage() {
             const updated = await adminApi.updateCategory(id, name)
             setCategories((current) => (current ?? []).map((item) => (item.id === id ? updated : item)).sort(byName))
           }}
-          onDelete={async (id) => {
-            await adminApi.deleteCategory(id)
+          onDelete={async (id, confirmation) => {
+            await adminApi.deleteCategory(id, confirmation)
             setCategories((current) => (current ?? []).filter((item) => item.id !== id))
           }}
         />
@@ -173,8 +173,8 @@ export function SettingsPage() {
           const sector = await adminApi.updateSector(id, name)
           setSectors((current) => (current ?? []).map((item) => (item.id === id ? sector : item)).sort(byName))
         }}
-        onDelete={async (id) => {
-          await adminApi.deleteSector(id)
+        onDelete={async (id, confirmation) => {
+          await adminApi.deleteSector(id, confirmation)
           setSectors((current) => (current ?? []).filter((item) => item.id !== id))
         }}
       />

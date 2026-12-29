@@ -4,6 +4,11 @@ export function formatNumber(value: number) {
   return numberFormatter.format(value)
 }
 
+/** Percentual com até duas casas, no formato brasileiro: 52.75 → "52,75%". */
+export function formatPercent(value: number) {
+  return `${value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
+}
+
 export function formatPoints(value: number) {
   return `${formatNumber(value)} pts`
 }

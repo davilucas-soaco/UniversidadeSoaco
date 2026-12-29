@@ -42,7 +42,7 @@ export function ColumnFilter({
   const buttonRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
-  const [position, setPosition] = useState({ top: 0, left: 0 })
+  const [position, setPosition] = useState({ top: 0, left: 0, maxHeight: 420 })
   const [query, setQuery] = useState('')
   const [draft, setDraft] = useState<Set<string>>(new Set())
 
@@ -54,15 +54,33 @@ export function ColumnFilter({
     setOpen(true)
   }
 
+  const visibleOptions = useMemo(() => {
+    const term = normalize(query.trim())
+    return term ? options.filter((option) => normalize(option.value).includes(term)) : options
+  }, [options, query])
+
   useLayoutEffect(() => {
-    if (!open || !buttonRef.current) return
+    if (!open || !buttonRef.current || !popoverRef.current) return
     const rect = buttonRef.current.getBoundingClientRect()
-    const left = align === 'right' ? rect.right - POPOVER_WIDTH : rect.left
+    const gap = 6
+    const margin = 8
+    const popover = popoverRef.current
+    const previousMaxHeight = popover.style.maxHeight
+    popover.style.maxHeight = 'none'
+    const naturalHeight = popover.scrollHeight
+    popover.style.maxHeight = previousMaxHeight
+    const spaceBelow = window.innerHeight - rect.bottom - gap - margin
+    const spaceAbove = rect.top - gap - margin
+    const openUp = spaceBelow < naturalHeight && spaceAbove > spaceBelow
+    const maxHeight = Math.max(180, openUp ? spaceAbove : spaceBelow)
+    const height = Math.min(naturalHeight, maxHeight)
+    const leftBase = align === 'right' ? rect.right - POPOVER_WIDTH : rect.left
     setPosition({
-      top: rect.bottom + 6,
-      left: Math.max(8, Math.min(left, window.innerWidth - POPOVER_WIDTH - 8)),
+      top: openUp ? Math.max(margin, rect.top - gap - height) : rect.bottom + gap,
+      left: Math.max(margin, Math.min(leftBase, window.innerWidth - POPOVER_WIDTH - margin)),
+      maxHeight,
     })
-  }, [open, align])
+  }, [open, align, query, visibleOptions.length, active])
 
   useEffect(() => {
     if (!open) return
@@ -90,11 +108,6 @@ export function ColumnFilter({
       window.removeEventListener('scroll', onScroll, true)
     }
   }, [open])
-
-  const visibleOptions = useMemo(() => {
-    const term = normalize(query.trim())
-    return term ? options.filter((option) => normalize(option.value).includes(term)) : options
-  }, [options, query])
 
   const allVisibleChecked = visibleOptions.length > 0 && visibleOptions.every((option) => draft.has(option.value))
 
@@ -156,7 +169,7 @@ export function ColumnFilter({
               role="dialog"
               aria-label={`Filtro de ${label}`}
               className="soaco-popover fixed z-[90] flex flex-col overflow-hidden rounded-xl text-sm normal-case"
-              style={{ top: position.top, left: position.left, width: POPOVER_WIDTH }}
+              style={{ top: position.top, left: position.left, width: POPOVER_WIDTH, maxHeight: position.maxHeight }}
             >
               <div className="flex flex-col border-b border-line p-1.5">
                 {(['asc', 'desc'] as const).map((direction) => (
@@ -205,7 +218,7 @@ export function ColumnFilter({
                 </label>
               </div>
 
-              <div className="max-h-60 overflow-y-auto px-1.5 pb-1.5">
+              <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
                 {visibleOptions.length === 0 ? (
                   <p className="px-2.5 py-3 text-center text-xs tracking-normal text-muted">Nenhum valor encontrado.</p>
                 ) : (

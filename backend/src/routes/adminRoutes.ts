@@ -12,6 +12,7 @@ import {
   novos,
   trilhasDoUsuario,
 } from '../services/notificacaoCursos.js'
+import { requirePasswordConfirmation } from '../middleware/requirePasswordConfirmation.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = Router()
@@ -224,6 +225,7 @@ router.patch(
 
 router.delete(
   '/usuarios/:id',
+  requirePasswordConfirmation,
   asyncHandler(async (req, res) => {
     const usuarioId = req.params.id
     if (usuarioId === req.user!.sub) {
@@ -305,6 +307,7 @@ router.patch(
 
 router.delete(
   '/setores/:id',
+  requirePasswordConfirmation,
   asyncHandler(async (req, res) => {
     const parsedId = id.safeParse(req.params.id)
     if (!parsedId.success) return res.status(404).json({ error: 'Setor não encontrado.' })
@@ -382,6 +385,7 @@ router.patch(
 
 router.delete(
   '/categorias/:id',
+  requirePasswordConfirmation,
   asyncHandler(async (req, res) => {
     const parsedId = id.safeParse(req.params.id)
     if (!parsedId.success) return res.status(404).json({ error: 'Categoria não encontrada.' })
@@ -457,6 +461,7 @@ router.patch(
 
 router.delete(
   '/classes/:id',
+  requirePasswordConfirmation,
   asyncHandler(async (req, res) => {
     const parsedId = id.safeParse(req.params.id)
     if (!parsedId.success) return res.status(404).json({ error: 'Classe não encontrada.' })

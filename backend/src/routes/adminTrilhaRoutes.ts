@@ -5,6 +5,7 @@ import { prisma } from '../config/prisma.js'
 import { urlCapa } from '../utils/capaUrl.js'
 import { avisarNovosDestinatariosTrilha, destinatariosDaTrilha, novos } from '../services/notificacaoCursos.js'
 import { chaveDestino, prazoEmDiasUteis } from '../utils/diasUteis.js'
+import { requirePasswordConfirmation } from '../middleware/requirePasswordConfirmation.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = Router()
@@ -267,6 +268,7 @@ router.patch(
 
 router.delete(
   '/:id',
+  requirePasswordConfirmation,
   asyncHandler(async (req, res) => {
     try {
       await prisma.trilha.delete({ where: { id: req.params.id } })

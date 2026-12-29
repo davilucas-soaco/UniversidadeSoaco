@@ -53,7 +53,17 @@ type AttentionRow = {
   courseTitle: string
   situation: 'Vencido' | 'Sem início'
   detail: string
+  referenceAt: number
   sort: number
+}
+
+function referenceTimestamp(dateIso: string) {
+  return dateIso.length === 10 ? new Date(`${dateIso}T12:00:00`).getTime() : new Date(dateIso).getTime()
+}
+
+function referenceLabel(row: AttentionRow) {
+  if (row.detail === 'Sem prazo') return 'Sem prazo'
+  return row.situation === 'Vencido' ? `Prazo ${row.detail}` : `Desde ${row.detail}`
 }
 
 function FilterDate({
@@ -143,6 +153,7 @@ export function AdminIndicatorsPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [openCard, setOpenCard] = useState<IndicatorCardKey | null>(null)
+  const [openEngagedId, setOpenEngagedId] = useState<string | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(true)
 
   const load = useCallback(async () => {
@@ -186,6 +197,7 @@ export function AdminIndicatorsPage() {
         courseTitle: row.courseTitle,
         situation: 'Vencido' as const,
         detail: row.dueDate ? formatDate(row.dueDate) : 'Sem prazo',
+        referenceAt: row.dueDate ? referenceTimestamp(row.dueDate) : 0,
         sort: 0,
       })),
       ...data.notStarted
@@ -197,6 +209,7 @@ export function AdminIndicatorsPage() {
           courseTitle: row.courseTitle,
           situation: 'Sem início' as const,
           detail: formatDate(row.assignedAt),
+          referenceAt: referenceTimestamp(row.assignedAt),
           sort: 1,
         })),
     ]
@@ -228,6 +241,8 @@ export function AdminIndicatorsPage() {
         header: 'Situação',
         filterValues: (row) => [row.situation],
         sortValue: (row) => row.sort,
+        sortLabels: { asc: 'Vencidos primeiro', desc: 'Sem início primeiro' },
+        optionOrder: 'sort-asc',
         render: (row) => (
           <span className={cn('font-semibold', row.situation === 'Vencido' ? 'text-danger' : 'text-ink')}>{row.situation}</span>
         ),
@@ -235,9 +250,13 @@ export function AdminIndicatorsPage() {
       {
         key: 'detail',
         header: 'Referência',
-        filterValues: (row) => [row.detail],
+        filterValues: (row) => [referenceLabel(row)],
+        sortValue: (row) => row.referenceAt,
+        sortLabels: { asc: 'Mais antiga primeiro', desc: 'Mais recente primeiro' },
+        optionOrder: 'sort-asc',
+        emptyValues: ['Sem prazo'],
         className: 'whitespace-nowrap text-muted',
-        render: (row) => (row.situation === 'Vencido' ? `Prazo ${row.detail}` : `Desde ${row.detail}`),
+        render: (row) => referenceLabel(row),
       },
     ],
     [],
@@ -404,7 +423,10 @@ export function AdminIndicatorsPage() {
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => setOpenCard(item.key)}
+                    onClick={() => {
+                      setOpenEngagedId(null)
+                      setOpenCard(item.key)
+                    }}
                     className="soaco-press rounded-2xl border border-line bg-elevated px-4 py-3 text-left shadow-card transition-colors hover:border-accent/40"
                     aria-label={`Ver detalhes de ${item.label}`}
                   >
@@ -415,9 +437,27 @@ export function AdminIndicatorsPage() {
                 ))}
               </div>
 
-              <IndicatorCardModal card={openCard} data={data} onClose={() => setOpenCard(null)} />
+              <IndicatorCardModal
+                card={openCard}
+                engagedId={openEngagedId}
+                data={data}
+                onClose={() => {
+                  setOpenCard(null)
+                  setOpenEngagedId(null)
+                }}
+              />
 
-              <IndicatorsCharts data={data} onStatusSelect={setOpenCard} />
+              <IndicatorsCharts
+                data={data}
+                onStatusSelect={(status) => {
+                  setOpenEngagedId(null)
+                  setOpenCard(status)
+                }}
+                onStudentSelect={(studentId) => {
+                  setOpenCard(null)
+                  setOpenEngagedId(studentId)
+                }}
+              />
 
               <RatingCommentsChart data={data} />
 

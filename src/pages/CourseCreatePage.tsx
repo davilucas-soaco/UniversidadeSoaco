@@ -22,6 +22,7 @@ import { Switch } from '@/components/ui/Switch'
 import { useCatalog } from '@/context/CatalogContext'
 import { useFeedback } from '@/context/FeedbackContext'
 import { adminApi, courseAdminApi } from '@/lib/adminApi'
+import { isPasswordRequired } from '@/lib/api'
 import {
   addChild,
   createStage,
@@ -99,6 +100,9 @@ export function CourseCreatePage() {
   const [stages, setStages] = useState<DraftStage[]>(() => [createStage('Introdução')])
   const [selectedKey, setSelectedKey] = useState<string | null>(() => stages[0]?.key ?? null)
   const [pendingRemoval, setPendingRemoval] = useState<DraftStage | null>(null)
+  // Autorização por senha para apagar etapas salvas; o servidor confere ao salvar o curso.
+  const [removalConfirmation, setRemovalConfirmation] = useState<string | null>(null)
+  const [reconfirmRemoval, setReconfirmRemoval] = useState(false)
   const [certificatePreview, setCertificatePreview] = useState<CertificateData | null>(null)
   const [exams, setExams] = useState<ExamSummary[] | null>(null)
   // Prova aberta no editor: id (edição) ou null (nova), e a etapa que vai recebê-la.
@@ -340,8 +344,16 @@ export function CourseCreatePage() {
     else removeNow(stage.key)
   }
 
+  const removalNeedsPassword = Boolean(
+    courseId && pendingRemoval && (pendingRemoval.id || pendingRemoval.children.some((child) => child.id)),
+  )
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    await save(removalConfirmation)
+  }
+
+  const save = async (confirmation: string | null) => {
     if (readOnly) return
     const durationHours = Number(form.durationHours.replace(',', '.'))
     const points = Number(form.points)
@@ -377,7 +389,7 @@ export function CourseCreatePage() {
     setSaving(true)
     let saved = false
     try {
-      const { course, stageIds } = courseId ? await courseAdminApi.update(courseId, input) : await courseAdminApi.create(input)
+      const { course, stageIds } = courseId ? await courseAdminApi.update(courseId, input, confirmation) : await courseAdminApi.create(input)
       saved = true
       for (const unit of stageUnits(stages)) {
         const stageId = stageIds[unit.key]
@@ -397,6 +409,10 @@ export function CourseCreatePage() {
         reloadCatalog()
         showToast(`O curso foi salvo, mas o envio de arquivos falhou (${message}). Edite o curso para reenviar.`)
         navigate('/admin/conteudos')
+      } else if (isPasswordRequired(caught)) {
+        setRemovalConfirmation(null)
+        setReconfirmRemoval(true)
+        setSaving(false)
       } else {
         showToast(message)
         setSaving(false)
@@ -742,8 +758,11 @@ export function CourseCreatePage() {
         confirmLabel="Excluir etapa"
         confirmIcon={<Trash2 size={16} />}
         tone="danger"
+        requirePassword={removalNeedsPassword}
+        passwordCourseId={courseId}
         onCancel={() => setPendingRemoval(null)}
-        onConfirm={() => {
+        onConfirm={(confirmation) => {
+          if (confirmation) setRemovalConfirmation(confirmation)
           if (pendingRemoval) removeNow(pendingRemoval.key)
           setPendingRemoval(null)
         }}
@@ -754,6 +773,27 @@ export function CourseCreatePage() {
             ? ` e suas ${pendingRemoval.children.length} subetapa${pendingRemoval.children.length > 1 ? 's' : ''} serão removidas`
             : ' será removida'}{' '}
           ao salvar o curso. O progresso dos colaboradores nela é perdido.
+        </p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={reconfirmRemoval}
+        title="Confirmar exclusão de etapas"
+        confirmLabel="Confirmar exclusão"
+        confirmIcon={<Trash2 size={16} />}
+        requirePassword
+        startAtPassword
+        passwordCourseId={courseId}
+        onCancel={() => setReconfirmRemoval(false)}
+        onConfirm={(confirmation) => {
+          setRemovalConfirmation(confirmation)
+          setReconfirmRemoval(false)
+          void save(confirmation)
+        }}
+      >
+        <p>
+          Ao salvar, etapas deste curso serão excluídas junto com o progresso dos colaboradores nelas. Confirme com a sua
+          senha para continuar.
         </p>
       </ConfirmDialog>
     </div>

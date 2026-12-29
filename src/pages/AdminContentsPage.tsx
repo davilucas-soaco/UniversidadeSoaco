@@ -76,10 +76,10 @@ export function AdminContentsPage() {
     void load()
   }, [load])
 
-  const removeCourse = async () => {
+  const removeCourse = async (confirmation: string) => {
     if (!removing) return
     try {
-      await courseAdminApi.remove(removing.id)
+      await courseAdminApi.remove(removing.id, confirmation)
       setCourses((current) => current?.filter((item) => item.id !== removing.id) ?? current)
       reloadCatalog()
       showToast(`"${removing.title}" foi excluído.`)
@@ -322,6 +322,7 @@ export function AdminContentsPage() {
         confirmLabel="Excluir"
         confirmIcon={<Trash2 size={16} />}
         onCancel={() => setRemoving(null)}
+        requirePassword
         onConfirm={removeCourse}
       >
         <p>

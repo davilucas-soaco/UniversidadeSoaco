@@ -1,4 +1,5 @@
-import { ArrowRight, BadgeCheck, GraduationCap, PartyPopper, Route } from 'lucide-react'
+import { ArrowRight, BadgeCheck, GraduationCap, Route } from 'lucide-react'
+import { AmigacoPose } from '@/components/ui/AmigacoPose'
 import { Modal } from '@/components/ui/Modal'
 import type { NextStep } from '@/lib/nextCourse'
 
@@ -68,9 +69,9 @@ export function CourseCompletedModal({
   return (
     <Modal open={open} title="Curso concluído!" onClose={onClose} width="max-w-md">
       <div className="flex flex-col items-center gap-2 pb-5 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-accent">
-          <PartyPopper size={28} />
-        </span>
+        <div className="mb-1 flex w-40 justify-center overflow-hidden rounded-2xl bg-accent/10 pt-2">
+          <AmigacoPose pose="celebracao" className="h-28 object-bottom" />
+        </div>
         <p className="font-display text-base font-semibold text-ink">{courseTitle}</p>
         <p className="text-sm text-muted">
           {trailDone

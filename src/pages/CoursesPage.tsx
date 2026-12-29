@@ -22,6 +22,7 @@ import { useCourseOpener } from '@/components/certificates/useCourseOpener'
 import { CourseCard } from '@/components/content/CourseCard'
 import { TrailCard } from '@/components/content/TrailCard'
 import { CourseKpiOriginModal, type CourseKpiKey } from '@/components/courses/CourseKpiOriginModal'
+import { AmigacoPose } from '@/components/ui/AmigacoPose'
 import { useCatalog, useCourseSummary } from '@/context/CatalogContext'
 import { instructorById } from '@/data/instructors'
 import { useTrails } from '@/hooks/useTrails'
@@ -92,7 +93,9 @@ export function CoursesPage() {
   const [openKpi, setOpenKpi] = useState<CourseKpiKey | null>(null)
   const { openCourse, element: courseOpener } = useCourseOpener()
   const { trails } = useTrails()
-  const certificatesCount = courses.filter((course) => course.certificate?.code).length
+  const certificatesCount =
+    courses.filter((course) => course.certificate?.code).length +
+    trails.filter((trail) => trail.certificate.code).length
 
   const counts = useMemo(
     () => ({
@@ -184,7 +187,7 @@ export function CoursesPage() {
         <div data-tour="courses-actions" className="flex items-center gap-3 self-start md:self-auto">
           <button
             type="button"
-            onClick={() => changeFilter('concluido')}
+            onClick={() => setOpenKpi('certificados')}
             className="inline-flex items-center gap-2 rounded-xl border border-line bg-elevated px-4 py-2.5 font-display text-xs font-medium text-ink shadow-sm transition-colors hover:border-accent/40 hover:bg-fill"
           >
             <Award size={18} className="text-accent" />
@@ -410,7 +413,8 @@ export function CoursesPage() {
         </div>
 
         {pageItems.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-line p-12 text-center text-sm text-muted">
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line px-6 py-7 text-center text-sm text-muted">
+            <AmigacoPose pose="busca" className="h-24" />
             {courses.length === 0
               ? 'Nenhum curso foi destinado a você ainda.'
               : 'Nenhum curso encontrado com esses filtros.'}
@@ -469,6 +473,7 @@ export function CoursesPage() {
       <CourseKpiOriginModal
         card={openKpi}
         courses={courses}
+        trails={trails}
         summary={summary}
         onClose={() => setOpenKpi(null)}
         onOpenCourse={openCourse}

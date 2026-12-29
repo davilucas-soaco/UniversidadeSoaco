@@ -24,9 +24,13 @@ export const courseAdminApi = {
   /** Retorna o curso salvo e o id gravado de cada etapa, pela `key` enviada. */
   create: (input: AdminCourseInput) =>
     api<{ course: AdminCourse; stageIds: Record<string, string> }>('/admin/cursos', { method: 'POST', body: input }),
-  update: (id: string, input: AdminCourseInput) =>
-    api<{ course: AdminCourse; stageIds: Record<string, string> }>(`/admin/cursos/${id}`, { method: 'PUT', body: input }),
-  remove: (id: string) => api(`/admin/cursos/${id}`, { method: 'DELETE' }),
+  update: (id: string, input: AdminCourseInput, confirmation?: string | null) =>
+    api<{ course: AdminCourse; stageIds: Record<string, string> }>(`/admin/cursos/${id}`, {
+      method: 'PUT',
+      body: input,
+      confirmation,
+    }),
+  remove: (id: string, confirmation: string) => api(`/admin/cursos/${id}`, { method: 'DELETE', confirmation }),
   assign: (
     id: string,
     input: { audience: AdminCourseInput['audience']; mandatory: boolean; dueBusinessDays: number | null },
@@ -69,7 +73,7 @@ export const trailAdminApi = {
     api<{ trail: AdminTrail }>('/admin/trilhas', { method: 'POST', body: input }).then((data) => data.trail),
   update: (id: string, input: AdminTrailInput) =>
     api<{ trail: AdminTrail }>(`/admin/trilhas/${id}`, { method: 'PUT', body: input }).then((data) => data.trail),
-  remove: (id: string) => api(`/admin/trilhas/${id}`, { method: 'DELETE' }),
+  remove: (id: string, confirmation: string) => api(`/admin/trilhas/${id}`, { method: 'DELETE', confirmation }),
   assign: (
     id: string,
     input: { audience: AdminTrailInput['audience']; mandatory: boolean; dueBusinessDays: number | null },
@@ -92,14 +96,14 @@ export const adminApi = {
     api<{ user: AdminUser; emailWarning: string | null }>('/admin/usuarios', { method: 'POST', body: input }),
   updateUser: (id: string, input: Partial<UserInput> & { active?: boolean }) =>
     api<{ user: AdminUser }>(`/admin/usuarios/${id}`, { method: 'PATCH', body: input }).then((data) => data.user),
-  deleteUser: (id: string) => api(`/admin/usuarios/${id}`, { method: 'DELETE' }),
+  deleteUser: (id: string, confirmation: string) => api(`/admin/usuarios/${id}`, { method: 'DELETE', confirmation }),
 
   listSectors: () => api<{ sectors: Sector[] }>('/admin/setores').then((data) => data.sectors),
   createSector: (name: string) =>
     api<{ sector: Sector }>('/admin/setores', { method: 'POST', body: { name } }).then((data) => data.sector),
   updateSector: (id: number, name: string) =>
     api<{ sector: Sector }>(`/admin/setores/${id}`, { method: 'PATCH', body: { name } }).then((data) => data.sector),
-  deleteSector: (id: number) => api(`/admin/setores/${id}`, { method: 'DELETE' }),
+  deleteSector: (id: number, confirmation: string) => api(`/admin/setores/${id}`, { method: 'DELETE', confirmation }),
 
   listCategories: () =>
     api<{ categories: CourseCategoryItem[] }>('/admin/categorias').then((data) => data.categories),
@@ -111,7 +115,7 @@ export const adminApi = {
     api<{ category: CourseCategoryItem }>(`/admin/categorias/${id}`, { method: 'PATCH', body: { name } }).then(
       (data) => data.category,
     ),
-  deleteCategory: (id: number) => api(`/admin/categorias/${id}`, { method: 'DELETE' }),
+  deleteCategory: (id: number, confirmation: string) => api(`/admin/categorias/${id}`, { method: 'DELETE', confirmation }),
 
   listExams: () => api<{ exams: ExamSummary[] }>('/admin/provas').then((data) => data.exams),
   getExam: (id: string) => api<{ exam: ExamDetail }>(`/admin/provas/${id}`).then((data) => data.exam),
@@ -119,7 +123,7 @@ export const adminApi = {
     api<{ exam: ExamDetail }>('/admin/provas', { method: 'POST', body: input }).then((data) => data.exam),
   updateExam: (id: string, input: ExamInput) =>
     api<{ exam: ExamDetail }>(`/admin/provas/${id}`, { method: 'PUT', body: input }).then((data) => data.exam),
-  deleteExam: (id: string) => api(`/admin/provas/${id}`, { method: 'DELETE' }),
+  deleteExam: (id: string, confirmation: string) => api(`/admin/provas/${id}`, { method: 'DELETE', confirmation }),
 
   getEmailSettings: () => api<{ settings: EmailSettings; publicUrl: string }>('/admin/email'),
   saveEmailSettings: (input: EmailSettingsInput) =>
@@ -136,7 +140,7 @@ export const adminApi = {
     api<{ class: ClassGroup }>(`/admin/classes/${id}`, { method: 'PATCH', body: { name, description } }).then(
       (data) => data.class,
     ),
-  deleteClass: (id: number) => api(`/admin/classes/${id}`, { method: 'DELETE' }),
+  deleteClass: (id: number, confirmation: string) => api(`/admin/classes/${id}`, { method: 'DELETE', confirmation }),
 }
 
 export type IndicatorsQuery = {

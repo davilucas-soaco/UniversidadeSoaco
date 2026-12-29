@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
 import { TERMOS_VERSAO } from '../config/termos.js'
 import { clearSessionCookie, createToken, requireAuth, setSessionCookie } from '../middleware/auth.js'
+import { confirmationLimiter, confirmPassword } from '../middleware/requirePasswordConfirmation.js'
+import { requireRole } from '../middleware/requireRole.js'
 import { carregarUsuarioSessao } from '../services/sessaoUsuario.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
@@ -100,6 +102,14 @@ router.post(
     })
     res.json({ user: await carregarUsuarioSessao(usuario.id) })
   }),
+)
+
+router.post(
+  '/confirmar-senha',
+  requireAuth,
+  requireRole('administrador', 'gestor_conteudo'),
+  confirmationLimiter,
+  confirmPassword,
 )
 
 router.post(
