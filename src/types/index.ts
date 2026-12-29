@@ -53,6 +53,8 @@ export type SessionUser = {
   classes: string[]
   /** Senha inicial definida pelo administrador ainda não foi trocada. */
   mustChangePassword: boolean
+  /** Ainda não aceitou a versão vigente dos termos de uso e da política de privacidade. */
+  mustAcceptTerms: boolean
 }
 
 export type AdminUser = {

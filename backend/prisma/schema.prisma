@@ -22,6 +22,9 @@ model Usuario {
   cargo             String    @default("")
   /// true quando a senha foi definida pelo administrador: o usuário troca no primeiro acesso.
   trocarSenha       Boolean   @default(false) @map("trocar_senha")
+  /// Versão dos termos e da política aceitos pelo colaborador. Nulo enquanto o aceite estiver pendente.
+  termosVersao      String?   @map("termos_versao")
+  termosAceitosEm   DateTime? @map("termos_aceitos_em")
   setorId           Int?      @map("setor_id")
   telefone          String?
   localizacao       String?

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BarChart3, ChevronDown, RefreshCw } from 'lucide-react'
+import { IndicatorCardModal, type IndicatorCardKey } from '@/components/admin/IndicatorCardModal'
 import { IndicatorsCharts } from '@/components/admin/IndicatorsCharts'
+import { RatingCommentsChart } from '@/components/admin/RatingCommentsChart'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
@@ -13,10 +15,12 @@ import { formatDate } from '@/lib/format'
 const NO_SECTOR = '(Sem setor)'
 
 const selectClass =
-  'cursor-pointer appearance-none rounded-xl border border-line bg-fill py-2 pr-9 pl-3 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
+  'w-full cursor-pointer appearance-none rounded-xl border border-line bg-fill py-2 pr-9 pl-3 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
 
 const dateClass =
-  'rounded-xl border border-line bg-fill px-3 py-2 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
+  'w-full rounded-xl border border-line bg-fill px-3 py-2 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
+
+const filterLabelClass = 'font-display text-[11px] font-semibold tracking-wider text-muted uppercase'
 
 type Filters = {
   inicio: string
@@ -66,8 +70,8 @@ function FilterDate({
   onChange: (value: string) => void
 }) {
   return (
-    <label className="inline-flex items-center gap-2">
-      <span className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">{label}</span>
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className={filterLabelClass}>{label}</span>
       <input
         type="date"
         value={value}
@@ -93,18 +97,37 @@ function FilterSelect({
   children: ReactNode
 }) {
   return (
-    <label className="relative inline-block text-left">
-      <span className="sr-only">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className={selectClass} aria-label={label}>
-        {children}
-      </select>
-      <ChevronDown size={16} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted" />
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className={filterLabelClass}>{label}</span>
+      <span className="relative block">
+        <select value={value} onChange={(event) => onChange(event.target.value)} className={selectClass} aria-label={label}>
+          {children}
+        </select>
+        <ChevronDown size={16} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted" />
+      </span>
     </label>
   )
 }
 
 function percent(value: number | null) {
   return value == null ? '—' : `${value}%`
+}
+
+function ratingLabel(value: number | null) {
+  return value == null ? '—' : value.toFixed(1).replace('.', ',')
+}
+
+function certificateDetail(cards: AdminIndicators['cards']) {
+  if (cards.certificateCount === 0) return 'Nenhum emitido neste recorte'
+  const parts = [
+    cards.courseCertificateCount > 0
+      ? `${cards.courseCertificateCount} de ${cards.courseCertificateCount === 1 ? 'curso' : 'cursos'}`
+      : null,
+    cards.trailCertificateCount > 0
+      ? `${cards.trailCertificateCount} de ${cards.trailCertificateCount === 1 ? 'trilha' : 'trilhas'}`
+      : null,
+  ].filter(Boolean)
+  return parts.join(' · ')
 }
 
 export function AdminIndicatorsPage() {
@@ -119,6 +142,8 @@ export function AdminIndicatorsPage() {
   const [data, setData] = useState<AdminIndicators | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [openCard, setOpenCard] = useState<IndicatorCardKey | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(true)
 
   const load = useCallback(async () => {
     if (!filters.inicio || !filters.fim || filters.inicio > filters.fim) {
@@ -221,26 +246,26 @@ export function AdminIndicatorsPage() {
   const cards = data
     ? [
         {
-          label: 'Conclusão',
-          value: percent(data.cards.completionRate),
-          detail: `${data.cards.completedCount} de ${data.cards.assignedCount}`,
-        },
-        {
-          label: 'Vencidos',
-          value: String(data.cards.overdueCount),
-          detail: `${data.cards.mandatoryOpen} ${data.cards.mandatoryOpen === 1 ? 'obrigatório em aberto' : 'obrigatórios em aberto'}`,
-          danger: data.cards.overdueCount > 0,
-        },
-        {
-          label: 'Sem início',
-          value: String(data.cards.notStartedCount),
-          detail: 'Ainda não abriram o curso',
-        },
-        {
+          key: 'provas' as const,
           label: 'Provas',
           value: percent(data.cards.examAverage),
           detail:
             data.cards.examApprovalRate == null ? 'Sem tentativas no período' : `${data.cards.examApprovalRate}% de aprovação`,
+        },
+        {
+          key: 'avaliacao' as const,
+          label: 'Avaliação',
+          value: ratingLabel(data.cards.courseRating),
+          detail:
+            data.cards.ratingCount === 0
+              ? 'Sem avaliações no período'
+              : `${data.cards.ratingCount} ${data.cards.ratingCount === 1 ? 'avaliação' : 'avaliações'}`,
+        },
+        {
+          key: 'certificados' as const,
+          label: 'Certificados',
+          value: String(data.cards.certificateCount),
+          detail: certificateDetail(data.cards),
         },
       ]
     : []
@@ -250,7 +275,7 @@ export function AdminIndicatorsPage() {
       <div className="mb-5">
         <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">Governança</p>
         <h1 className="mt-1 font-display text-[28px] leading-9 font-bold tracking-tight text-ink">Indicadores</h1>
-        <p className="mt-1 text-sm text-muted">Conclusão, atrasos e quem ainda não começou.</p>
+        <p className="mt-1 text-sm text-muted">Conclusão, avaliações e certificados da equipe.</p>
       </div>
 
       {error && !data ? (
@@ -266,69 +291,101 @@ export function AdminIndicatorsPage() {
         </div>
       ) : (
         <>
-          <div data-tour="indicators-filters" className="mb-4 flex flex-wrap items-center gap-2">
-            <FilterDate
-              label="Início"
-              value={filters.inicio}
-              max={filters.fim}
-              onChange={(inicio) => setFilters((current) => ({ ...current, inicio }))}
-            />
-            <FilterDate
-              label="Fim"
-              value={filters.fim}
-              min={filters.inicio}
-              onChange={(fim) => setFilters((current) => ({ ...current, fim }))}
-            />
-            <FilterSelect
-              label="Setor"
-              value={filters.setorId}
-              onChange={(setorId) => setFilters((current) => ({ ...current, setorId }))}
+          <Card data-tour="indicators-filters" className="mb-4 p-4">
+            <div className={cn('flex items-center justify-between gap-3', filtersOpen && 'mb-3')}>
+              <div className="min-w-0">
+                <h2 className="font-display text-sm font-semibold text-ink">Filtros</h2>
+                <p className="truncate text-xs text-muted">
+                  {filtersOpen
+                    ? 'Período e recorte da equipe.'
+                    : `${formatDate(filters.inicio)} a ${formatDate(filters.fim)}`}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {loading ? <Spinner className="h-5 w-5" /> : null}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-expanded={filtersOpen}
+                  aria-controls="indicators-filter-fields"
+                  onClick={() => setFiltersOpen((open) => !open)}
+                  icon={
+                    <ChevronDown
+                      size={16}
+                      className={cn('transition-transform', filtersOpen && 'rotate-180')}
+                    />
+                  }
+                >
+                  {filtersOpen ? 'Recolher' : 'Expandir'}
+                </Button>
+              </div>
+            </div>
+            <div
+              id="indicators-filter-fields"
+              className={cn('grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6', filtersOpen ? 'grid' : 'hidden')}
             >
-              <option value="">Todos os setores</option>
-              {data.filters.sectors.map((sector) => (
-                <option key={sector.id} value={sector.id}>
-                  {sector.name}
-                </option>
-              ))}
-            </FilterSelect>
-            <FilterSelect
-              label="Classe"
-              value={filters.classeId}
-              onChange={(classeId) => setFilters((current) => ({ ...current, classeId }))}
-            >
-              <option value="">Todas as classes</option>
-              {data.filters.classes.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </FilterSelect>
-            <FilterSelect
-              label="Curso"
-              value={filters.cursoId}
-              onChange={(cursoId) => setFilters((current) => ({ ...current, cursoId }))}
-            >
-              <option value="">Todos os cursos</option>
-              {data.filters.courses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.title}
-                </option>
-              ))}
-            </FilterSelect>
-            <FilterSelect
-              label="Trilha"
-              value={filters.trilhaId}
-              onChange={(trilhaId) => setFilters((current) => ({ ...current, trilhaId }))}
-            >
-              <option value="">Todas as trilhas</option>
-              {data.filters.trails.map((trail) => (
-                <option key={trail.id} value={trail.id}>
-                  {trail.title}
-                </option>
-              ))}
-            </FilterSelect>
-            {loading ? <Spinner className="h-5 w-5" /> : null}
-          </div>
+              <FilterDate
+                label="Início"
+                value={filters.inicio}
+                max={filters.fim}
+                onChange={(inicio) => setFilters((current) => ({ ...current, inicio }))}
+              />
+              <FilterDate
+                label="Fim"
+                value={filters.fim}
+                min={filters.inicio}
+                onChange={(fim) => setFilters((current) => ({ ...current, fim }))}
+              />
+              <FilterSelect
+                label="Setor"
+                value={filters.setorId}
+                onChange={(setorId) => setFilters((current) => ({ ...current, setorId }))}
+              >
+                <option value="">Todos os setores</option>
+                {data.filters.sectors.map((sector) => (
+                  <option key={sector.id} value={sector.id}>
+                    {sector.name}
+                  </option>
+                ))}
+              </FilterSelect>
+              <FilterSelect
+                label="Classe"
+                value={filters.classeId}
+                onChange={(classeId) => setFilters((current) => ({ ...current, classeId }))}
+              >
+                <option value="">Todas as classes</option>
+                {data.filters.classes.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </FilterSelect>
+              <FilterSelect
+                label="Curso"
+                value={filters.cursoId}
+                onChange={(cursoId) => setFilters((current) => ({ ...current, cursoId }))}
+              >
+                <option value="">Todos os cursos</option>
+                {data.filters.courses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {course.title}
+                  </option>
+                ))}
+              </FilterSelect>
+              <FilterSelect
+                label="Trilha"
+                value={filters.trilhaId}
+                onChange={(trilhaId) => setFilters((current) => ({ ...current, trilhaId }))}
+              >
+                <option value="">Todas as trilhas</option>
+                {data.filters.trails.map((trail) => (
+                  <option key={trail.id} value={trail.id}>
+                    {trail.title}
+                  </option>
+                ))}
+              </FilterSelect>
+            </div>
+          </Card>
 
           {error ? <p className="mb-4 text-sm text-danger">{error}</p> : null}
 
@@ -342,19 +399,27 @@ export function AdminIndicatorsPage() {
             </Card>
           ) : (
             <>
-              <div data-tour="indicators-kpis" className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <div data-tour="indicators-kpis" className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {cards.map((item) => (
-                  <Card key={item.label} className="px-4 py-3">
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setOpenCard(item.key)}
+                    className="soaco-press rounded-2xl border border-line bg-elevated px-4 py-3 text-left shadow-card transition-colors hover:border-accent/40"
+                    aria-label={`Ver detalhes de ${item.label}`}
+                  >
                     <p className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">{item.label}</p>
-                    <p className={cn('mt-1 font-display text-2xl font-bold', item.danger ? 'text-danger' : 'text-ink')}>
-                      {item.value}
-                    </p>
+                    <p className="mt-1 font-display text-2xl font-bold text-ink">{item.value}</p>
                     <p className="mt-0.5 text-xs text-muted">{item.detail}</p>
-                  </Card>
+                  </button>
                 ))}
               </div>
 
-              <IndicatorsCharts data={data} />
+              <IndicatorCardModal card={openCard} data={data} onClose={() => setOpenCard(null)} />
+
+              <IndicatorsCharts data={data} onStatusSelect={setOpenCard} />
+
+              <RatingCommentsChart data={data} />
 
               <section data-tour="indicators-attention">
                 <h2 className="mb-2 font-display text-base font-semibold text-ink">Quem precisa de atenção</h2>

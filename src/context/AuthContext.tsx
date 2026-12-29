@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, ApiError, UNAUTHORIZED_EVENT } from '@/lib/api'
+import { consumeTermsAcceptedOnLogin } from '@/lib/termosAceite'
 import type { SessionUser } from '@/types'
 
 type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
@@ -12,6 +13,7 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   changePassword: (currentPassword: string, nextPassword: string) => Promise<void>
+  acceptTerms: () => Promise<void>
   retry: () => void
 }
 
@@ -54,7 +56,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: { email, senha: password },
     })
-    setUser(data.user)
+    let user = data.user
+    if (!user.mustChangePassword) {
+      const acceptedOnLogin = consumeTermsAcceptedOnLogin()
+      if (user.mustAcceptTerms && acceptedOnLogin) {
+        const accepted = await api<{ user: SessionUser }>('/auth/termos', { method: 'POST' })
+        user = accepted.user
+      }
+    }
+    setUser(user)
     setError(null)
     setStatus('authenticated')
   }, [])
@@ -70,6 +80,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: { senhaAtual: currentPassword, novaSenha: nextPassword },
     })
+    let user = data.user
+    if (user.mustAcceptTerms && consumeTermsAcceptedOnLogin()) {
+      const accepted = await api<{ user: SessionUser }>('/auth/termos', { method: 'POST' })
+      user = accepted.user
+    }
+    setUser(user)
+  }, [])
+
+  const acceptTerms = useCallback(async () => {
+    const data = await api<{ user: SessionUser }>('/auth/termos', { method: 'POST' })
     setUser(data.user)
   }, [])
 
@@ -79,8 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ status, user, error, login, logout, changePassword, retry }),
-    [status, user, error, login, logout, changePassword, retry],
+    () => ({ status, user, error, login, logout, changePassword, acceptTerms, retry }),
+    [status, user, error, login, logout, changePassword, acceptTerms, retry],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

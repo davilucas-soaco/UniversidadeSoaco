@@ -1,59 +1,39 @@
-import { useMemo, useState } from 'react'
 import { Card } from '@/components/ui/Card'
-import { PillTabs } from '@/components/ui/PillTabs'
+import { Avatar } from '@/components/ui/Avatar'
 import { useTheme } from '@/context/ThemeContext'
 import type { AdminIndicators } from '@/lib/adminApi'
+import type { IndicatorCardKey } from '@/components/admin/IndicatorCardModal'
+import { formatDate, formatMinutes, initialsFrom } from '@/lib/format'
 
-type Breakdown = 'curso' | 'setor'
+type StatusKey = Extract<IndicatorCardKey, 'concluido' | 'emAndamento' | 'semInicio'>
 
-const breakdownOptions: { value: Breakdown; label: string }[] = [
-  { value: 'curso', label: 'Curso' },
-  { value: 'setor', label: 'Setor' },
-]
-
-function truncate(value: string, size = 22) {
-  return value.length > size ? `${value.slice(0, size - 1)}…` : value
-}
-
-export function IndicatorsCharts({ data }: { data: AdminIndicators }) {
+export function IndicatorsCharts({
+  data,
+  onStatusSelect,
+}: {
+  data: AdminIndicators
+  onStatusSelect: (status: StatusKey) => void
+}) {
   const { isDark } = useTheme()
-  const [breakdown, setBreakdown] = useState<Breakdown>('curso')
   const accent = isDark ? '#3b82f6' : '#1e22aa'
   const success = isDark ? '#34d399' : '#0f8a5f'
   const warning = isDark ? '#fbbf24' : '#c2410c'
   const total = data.status.completed + data.status.inProgress + data.status.notStarted
+  const engaged = data.engaged.slice(0, 5)
+  const usesStudyTime = engaged.some((item) => item.studyMinutes > 0)
+  const peak = engaged.reduce(
+    (max, item) => Math.max(max, usesStudyTime ? item.studyMinutes : item.averageProgress),
+    0,
+  )
 
   const statusData = [
-    { name: 'Concluído', value: data.status.completed, color: success },
-    { name: 'Em andamento', value: data.status.inProgress, color: accent },
-    { name: 'Sem início', value: data.status.notStarted, color: warning },
+    { key: 'concluido' as const, name: 'Concluído', value: data.status.completed, color: success },
+    { key: 'emAndamento' as const, name: 'Em andamento', value: data.status.inProgress, color: accent },
+    { key: 'semInicio' as const, name: 'Sem início', value: data.status.notStarted, color: warning },
   ].map((item) => ({
     ...item,
     percentage: total === 0 ? 0 : Math.round((item.value / total) * 100),
   }))
-
-  const rows = useMemo(() => {
-    if (breakdown === 'setor') {
-      return [...data.bySector]
-        .sort((a, b) => a.completionRate - b.completionRate || b.assigned - a.assigned)
-        .slice(0, 5)
-        .map((item) => ({
-          name: truncate(item.name, 16),
-          fullName: item.name,
-          rate: item.completionRate,
-          label: `${item.completionRate}%`,
-        }))
-    }
-    return [...data.byCourse]
-      .sort((a, b) => a.completionRate - b.completionRate || b.assigned - a.assigned)
-      .slice(0, 5)
-      .map((item) => ({
-        name: truncate(item.title, 18),
-        fullName: item.title,
-        rate: item.completionRate,
-        label: `${item.completionRate}%`,
-      }))
-  }, [breakdown, data.byCourse, data.bySector])
 
   return (
     <div data-tour="indicators-charts" className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -61,9 +41,15 @@ export function IndicatorsCharts({ data }: { data: AdminIndicators }) {
         <h2 className="font-display text-base font-semibold text-ink">Distribuição atual</h2>
         <p className="mt-1 text-xs text-muted">{total} {total === 1 ? 'destinação' : 'destinações'} no recorte</p>
 
-        <div className="mt-6 space-y-4">
+        <div className="mt-6 space-y-2">
           {statusData.map((item) => (
-            <div key={item.name}>
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => onStatusSelect(item.key)}
+              className="soaco-press w-full rounded-xl px-2 py-2 text-left transition-colors hover:bg-fill"
+              aria-label={`Ver origem de ${item.name}: ${item.value} de ${total}, ${item.percentage}%`}
+            >
               <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: item.color }} />
@@ -76,16 +62,13 @@ export function IndicatorsCharts({ data }: { data: AdminIndicators }) {
               <div
                 className="h-2.5 w-full overflow-hidden rounded-full bg-fill"
                 role="progressbar"
-                aria-label={`${item.name}: ${item.value} de ${total}, ${item.percentage}%`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={item.percentage}
+                aria-hidden="true"
               >
                 {item.percentage > 0 ? (
                   <div className="h-full rounded-full" style={{ width: `${item.percentage}%`, background: item.color }} />
                 ) : null}
               </div>
-            </div>
+            </button>
           ))}
         </div>
         <div className="mt-5 border-t border-line pt-3">
@@ -97,43 +80,54 @@ export function IndicatorsCharts({ data }: { data: AdminIndicators }) {
       </Card>
 
       <Card className="p-4 lg:col-span-8">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
-          <div>
-            <h2 className="font-display text-base font-semibold text-ink">Menores taxas de conclusão</h2>
-            <p className="mt-1 text-xs text-muted">Até 5 itens que mais precisam de acompanhamento</p>
-          </div>
-          <PillTabs value={breakdown} options={breakdownOptions} onChange={setBreakdown} />
-        </div>
-        <div className="mt-5 space-y-4">
-          {rows.map((row) => (
-            <div key={row.fullName} title={row.fullName}>
-              <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
-                <span className="truncate text-muted">{row.name}</span>
-                <span className="shrink-0 font-display font-semibold text-ink">{row.label}</span>
-              </div>
-              <div
-                className="h-2 w-full overflow-hidden rounded-full bg-fill"
-                role="progressbar"
-                aria-label={`${row.fullName}: ${row.label} de conclusão`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={row.rate}
-              >
-                {row.rate > 0 ? (
-                  <div className="h-full rounded-full" style={{ width: `${row.rate}%`, background: accent }} />
-                ) : null}
-              </div>
-            </div>
-          ))}
-          {rows.length === 0 ? <p className="py-8 text-center text-sm text-muted">Sem dados neste recorte.</p> : null}
-        </div>
-        {rows.length > 0 ? (
-          <div className="mt-3 flex justify-between text-[10px] text-muted" aria-hidden="true">
-            <span>0%</span>
-            <span>50%</span>
-            <span>100%</span>
-          </div>
-        ) : null}
+        <h2 className="font-display text-base font-semibold text-ink">Alunos mais engajados</h2>
+        <p className="mt-1 text-xs text-muted">
+          {usesStudyTime
+            ? 'Os 5 com mais tempo de estudo no período selecionado.'
+            : 'Os 5 com mais cursos concluídos e maior progresso nos cursos iniciados.'}
+        </p>
+        {engaged.length === 0 ? (
+          <p className="flex h-52 items-center justify-center text-sm text-muted">Nenhum aluno iniciou curso neste recorte.</p>
+        ) : (
+          <ol className="mt-5 space-y-4">
+            {engaged.map((item, index) => {
+              const value = usesStudyTime ? item.studyMinutes : item.averageProgress
+              const width = peak === 0 ? 0 : Math.round((value / peak) * 100)
+              const metric = usesStudyTime ? formatMinutes(item.studyMinutes) : `${item.averageProgress}%`
+              const detail = `${item.startedCount} de ${item.assignedCount} ${item.assignedCount === 1 ? 'curso iniciado' : 'cursos iniciados'}`
+              return (
+                <li key={item.id}>
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="w-4 shrink-0 font-display text-xs font-semibold text-muted">{index + 1}</span>
+                      <Avatar name={item.userName} initials={initialsFrom(item.userName)} size="sm" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-ink">{item.userName}</span>
+                        <span className="block truncate text-[11px] text-muted">
+                          {detail}
+                          {item.lastAccessAt ? ` · acesso ${formatDate(item.lastAccessAt)}` : ''}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-display text-sm font-semibold text-ink">{metric}</span>
+                  </div>
+                  <div
+                    className="h-2 w-full overflow-hidden rounded-full bg-fill"
+                    role="progressbar"
+                    aria-label={`${item.userName}: ${metric}, ${detail}`}
+                    aria-valuemin={0}
+                    aria-valuemax={peak || 100}
+                    aria-valuenow={value}
+                  >
+                    {width > 0 ? (
+                      <div className="h-full rounded-full" style={{ width: `${width}%`, background: accent }} />
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        )}
       </Card>
     </div>
   )

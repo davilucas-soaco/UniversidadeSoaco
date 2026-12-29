@@ -165,8 +165,69 @@ export type AdminIndicators = {
     examAverage: number | null
     examApprovalRate: number | null
     courseRating: number | null
+    ratingCount: number
+    certificateCount: number
+    courseCertificateCount: number
+    trailCertificateCount: number
     studyMinutes: number
   }
+  ratingDistribution: { stars: number; count: number }[]
+  comments: {
+    id: string
+    author: string
+    role: string
+    sectorName: string | null
+    courseTitle: string
+    category: string
+    rating: number
+    comment: string
+    createdAt: string
+  }[]
+  assignments: {
+    id: string
+    userName: string
+    sectorName: string | null
+    courseTitle: string
+    category: string
+    status: string
+    progress: number
+    mandatory: boolean
+    assignedAt: string
+    completedAt: string | null
+  }[]
+  exams: {
+    id: string
+    userName: string
+    sectorName: string | null
+    courseTitle: string
+    category: string
+    examTitle: string
+    score: number
+    approved: boolean
+    takenAt: string
+  }[]
+  ratings: {
+    id: string
+    userName: string
+    sectorName: string | null
+    courseTitle: string
+    category: string
+    rating: number
+    comment: string | null
+    createdAt: string
+  }[]
+  certificates: {
+    id: string
+    kind: 'curso' | 'trilha'
+    userName: string
+    sectorName: string | null
+    title: string
+    category: string
+    hours: number
+    coursesCount: number | null
+    code: string
+    issuedAt: string
+  }[]
   status: {
     completed: number
     inProgress: number
@@ -174,6 +235,16 @@ export type AdminIndicators = {
   }
   studySeries: { key: string; label: string; minutes: number }[]
   completionSeries: { key: string; label: string; completed: number }[]
+  engaged: {
+    id: string
+    userName: string
+    studyMinutes: number
+    assignedCount: number
+    startedCount: number
+    completedCount: number
+    averageProgress: number
+    lastAccessAt: string | null
+  }[]
   overdue: {
     id: string
     userName: string
@@ -187,6 +258,7 @@ export type AdminIndicators = {
     userName: string
     sectorName: string | null
     courseTitle: string
+    category: string
     mandatory: boolean
     assignedAt: string
   }[]

@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { KeyRound, LogIn, Mail } from 'lucide-react'
 import { AuthError, AuthShell, authFieldClass } from '@/components/auth/AuthShell'
+import { TermsDialog } from '@/components/auth/TermsDialog'
+import { markTermsAcceptedOnLogin } from '@/lib/termosAceite'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { useAuth } from '@/context/AuthContext'
@@ -15,6 +17,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [termsOpen, setTermsOpen] = useState(false)
 
   if (status === 'authenticated') return <Navigate to={from} replace />
 
@@ -65,6 +68,14 @@ export function LoginPage() {
           />
         </label>
 
+        <button
+          type="button"
+          onClick={() => setTermsOpen(true)}
+          className="self-start text-left text-[11px] font-medium text-muted underline decoration-muted/40 underline-offset-2 hover:text-ink"
+        >
+          Política de privacidade e termos de uso
+        </button>
+
         <AuthError message={error ?? sessionError} />
 
         <Button
@@ -77,6 +88,15 @@ export function LoginPage() {
           Entrar
         </Button>
       </form>
+      <TermsDialog
+        open={termsOpen}
+        mode="read"
+        onClose={() => setTermsOpen(false)}
+        onAccept={() => {
+          markTermsAcceptedOnLogin()
+          setTermsOpen(false)
+        }}
+      />
     </AuthShell>
   )
 }

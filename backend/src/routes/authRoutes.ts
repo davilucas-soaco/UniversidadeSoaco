@@ -3,6 +3,7 @@ import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
+import { TERMOS_VERSAO } from '../config/termos.js'
 import { clearSessionCookie, createToken, requireAuth, setSessionCookie } from '../middleware/auth.js'
 import { carregarUsuarioSessao } from '../services/sessaoUsuario.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
@@ -96,6 +97,24 @@ router.post(
     await prisma.usuario.update({
       where: { id: usuario.id },
       data: { senhaHash: await bcrypt.hash(parsed.data.novaSenha, 10), trocarSenha: false },
+    })
+    res.json({ user: await carregarUsuarioSessao(usuario.id) })
+  }),
+)
+
+router.post(
+  '/termos',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const usuario = await prisma.usuario.findFirst({ where: { id: req.user!.sub, ativo: true } })
+    if (!usuario) {
+      res.status(401).json({ error: 'Usuário inativo ou removido.' })
+      return
+    }
+
+    await prisma.usuario.update({
+      where: { id: usuario.id },
+      data: { termosVersao: TERMOS_VERSAO, termosAceitosEm: new Date() },
     })
     res.json({ user: await carregarUsuarioSessao(usuario.id) })
   }),

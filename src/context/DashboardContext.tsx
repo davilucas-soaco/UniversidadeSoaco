@@ -18,12 +18,13 @@ const DashboardContext = createContext<DashboardContextValue | null>(null)
 export function DashboardProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
+  const canLoad = Boolean(user && !user.mustChangePassword && !user.mustAcceptTerms)
   const [remote, setRemote] = useState<{ userId: string; dashboard: DashboardData } | null>(null)
   const [failure, setFailure] = useState<{ userId: string; message: string } | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!userId) return
+    if (!userId || !canLoad) return
     const controller = new AbortController()
     api<{ dashboard: DashboardData }>('/me/dashboard', { signal: controller.signal })
       .then((data) => {
@@ -35,7 +36,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         setFailure({ userId, message: caught instanceof Error ? caught.message : 'Erro ao carregar o painel.' })
       })
     return () => controller.abort()
-  }, [userId, attempt])
+  }, [userId, canLoad, attempt])
 
   const reload = useCallback(() => {
     setFailure(null)
@@ -46,7 +47,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const demoDashboard = useMemo(() => (demo && user ? buildDemoDashboard(user) : null), [demo, user])
   const dashboard = demoDashboard ?? (remote && remote.userId === userId ? remote.dashboard : null)
   const failed = !demo && failure?.userId === userId
-  const status: LoadStatus = !userId ? 'idle' : failed ? 'error' : dashboard ? 'ready' : 'loading'
+  const status: LoadStatus = !userId || !canLoad ? 'idle' : failed ? 'error' : dashboard ? 'ready' : 'loading'
 
   const value = useMemo(
     () => ({ dashboard, status, error: failed ? failure!.message : null, reload }),

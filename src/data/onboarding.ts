@@ -456,15 +456,22 @@ const indicatorsTour: OnboardingTourDefinition = {
     {
       id: 'kpis',
       title: 'Resumo',
-      description: 'Os cards mostram conclusão, vencidos, quem ainda não começou e o aproveitamento nas provas.',
+      description: 'Os cards mostram provas, avaliação média e certificados. Clique em um card para ver os dados que formam o resultado.',
       element: tour('indicators-kpis'),
       position: 'bottom',
     },
     {
       id: 'charts',
       title: 'Gráficos',
-      description: 'A distribuição mostra a situação das destinações. Ao lado, aparecem os cursos ou setores com menor conclusão.',
+      description: 'A distribuição mostra a situação das destinações. Clique em uma barra para ver a origem dos dados. Ao lado, aparecem os alunos mais engajados do recorte.',
       element: tour('indicators-charts'),
+      position: 'top',
+    },
+    {
+      id: 'reviews',
+      title: 'Avaliações',
+      description: 'A média e a distribuição das notas ficam no gráfico. Os comentários dos colaboradores passam em movimento sobre ele.',
+      element: tour('indicators-reviews'),
       position: 'top',
     },
     {

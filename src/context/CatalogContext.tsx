@@ -22,12 +22,13 @@ const CatalogContext = createContext<CatalogContextValue | null>(null)
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
+  const canLoad = Boolean(user && !user.mustChangePassword && !user.mustAcceptTerms)
   const [remote, setRemote] = useState<{ userId: string; courses: Course[] } | null>(null)
   const [failure, setFailure] = useState<{ userId: string; message: string } | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!userId) return
+    if (!userId || !canLoad) return
     const controller = new AbortController()
     api<{ courses: Course[] }>('/me/cursos', { signal: controller.signal })
       .then((data) => {
@@ -39,7 +40,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         setFailure({ userId, message: caught instanceof Error ? caught.message : 'Erro ao carregar os cursos.' })
       })
     return () => controller.abort()
-  }, [userId, attempt])
+  }, [userId, canLoad, attempt])
 
   const { enabled: demo } = useDemoMode()
   const courses = useMemo(
@@ -47,7 +48,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     [demo, remote, userId],
   )
 
-  const status: LoadStatus = !userId
+  const status: LoadStatus = !userId || !canLoad
     ? 'idle'
     : demo
       ? 'ready'

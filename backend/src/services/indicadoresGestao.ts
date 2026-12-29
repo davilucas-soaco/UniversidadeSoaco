@@ -13,6 +13,7 @@ export type FiltroIndicadores = {
 type UsuarioEscopo = {
   id: string
   nome: string
+  cargo: string
   setorId: number | null
   setorNome: string | null
   classeIds: number[]
@@ -107,13 +108,26 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
   const fim = fimDoDia(filtro.fim)
   const porDia = diasNoIntervalo(filtro.inicio, filtro.fim) <= 92
 
-  const [usuarios, cursos, atribuicoes, matriculas, tentativas, avaliacoes, sessoes, setores, classes, trilhas] =
-    await Promise.all([
+  const [
+    usuarios,
+    cursos,
+    atribuicoes,
+    matriculas,
+    tentativas,
+    avaliacoes,
+    sessoes,
+    setores,
+    classes,
+    trilhas,
+    certificadosCurso,
+    certificadosTrilha,
+  ] = await Promise.all([
       prisma.usuario.findMany({
         where: { ativo: true },
         select: {
           id: true,
           nome: true,
+          cargo: true,
           setorId: true,
           setor: { select: { nome: true } },
           classes: { select: { classeId: true } },
@@ -121,7 +135,7 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
       }),
       prisma.curso.findMany({
         where: { publicado: true },
-        select: { id: true, titulo: true, categoria: true },
+        select: { id: true, titulo: true, categoria: true, cargaHoraria: true },
         orderBy: { titulo: 'asc' },
       }),
       prisma.atribuicao.findMany({
@@ -139,15 +153,31 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
         },
       }),
       prisma.matricula.findMany({
-        select: { usuarioId: true, cursoId: true, status: true, progresso: true, concluidoEm: true },
+        select: { usuarioId: true, cursoId: true, status: true, progresso: true, concluidoEm: true, ultimoAcessoEm: true },
       }),
       prisma.provaTentativa.findMany({
         where: { criadoEm: { gte: inicio, lte: fim } },
-        select: { usuarioId: true, etapaId: true, nota: true, aprovado: true, etapa: { select: { cursoId: true } } },
+        select: {
+          id: true,
+          usuarioId: true,
+          etapaId: true,
+          nota: true,
+          aprovado: true,
+          criadoEm: true,
+          etapa: { select: { cursoId: true, titulo: true } },
+          prova: { select: { titulo: true } },
+        },
       }),
       prisma.cursoAvaliacao.findMany({
         where: { atualizadoEm: { gte: inicio, lte: fim } },
-        select: { usuarioId: true, cursoId: true, nota: true },
+        select: {
+          id: true,
+          usuarioId: true,
+          cursoId: true,
+          nota: true,
+          comentario: true,
+          atualizadoEm: true,
+        },
       }),
       prisma.sessaoEstudo.findMany({
         where: { iniciadoEm: { gte: inicio, lte: fim } },
@@ -155,13 +185,23 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
       }),
       prisma.setor.findMany({ select: { id: true, nome: true }, orderBy: { nome: 'asc' } }),
       prisma.classe.findMany({ select: { id: true, nome: true }, orderBy: { nome: 'asc' } }),
-      prisma.trilha.findMany({ select: { id: true, titulo: true }, orderBy: { titulo: 'asc' } }),
+      prisma.trilha.findMany({
+        select: { id: true, titulo: true, cursos: { select: { cursoId: true } } },
+        orderBy: { titulo: 'asc' },
+      }),
+      prisma.certificado.findMany({
+        select: { id: true, usuarioId: true, cursoId: true, codigo: true, emitidoEm: true },
+      }),
+      prisma.certificadoTrilha.findMany({
+        select: { id: true, usuarioId: true, trilhaId: true, codigo: true, emitidoEm: true },
+      }),
     ])
 
   const usuariosEscopo: UsuarioEscopo[] = usuarios
     .map((usuario) => ({
       id: usuario.id,
       nome: usuario.nome,
+      cargo: usuario.cargo,
       setorId: usuario.setorId,
       setorNome: usuario.setor?.nome ?? null,
       classeIds: usuario.classes.map((item) => item.classeId),
@@ -189,6 +229,7 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
     dueDate: string | null
     overdue: boolean
     assignedAt: Date
+    completedAt: Date | null
   }
 
   const pares: Par[] = []
@@ -210,6 +251,7 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
         dueDate: prazo.dueDate ?? null,
         overdue: Boolean(prazo.deadlineLock),
         assignedAt: new Date(Math.min(...relevantes.map((item) => item.criadoEm.getTime()))),
+        completedAt: matricula?.concluidoEm ?? null,
       })
     }
   }
@@ -217,25 +259,80 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
   const usuariosNoEscopo = new Set(pares.map((par) => par.usuario.id))
   const cursosNoEscopo = new Set(pares.map((par) => par.cursoId))
 
-  const melhoresProvas = new Map<string, { nota: number; aprovado: boolean; cursoId: string; usuarioId: string }>()
+  const melhoresProvas = new Map<
+    string,
+    {
+      id: string
+      nota: number
+      aprovado: boolean
+      cursoId: string
+      usuarioId: string
+      etapaTitulo: string
+      provaTitulo: string
+      criadoEm: Date
+    }
+  >()
   for (const tentativa of tentativas) {
     if (!usuariosNoEscopo.has(tentativa.usuarioId) || !cursosNoEscopo.has(tentativa.etapa.cursoId)) continue
     const chave = `${tentativa.usuarioId}:${tentativa.etapaId}`
     const atual = melhoresProvas.get(chave)
     if (!atual || tentativa.nota > atual.nota) {
       melhoresProvas.set(chave, {
+        id: tentativa.id,
         nota: tentativa.nota,
         aprovado: tentativa.aprovado,
         cursoId: tentativa.etapa.cursoId,
         usuarioId: tentativa.usuarioId,
+        etapaTitulo: tentativa.etapa.titulo,
+        provaTitulo: tentativa.prova.titulo,
+        criadoEm: tentativa.criadoEm,
       })
     }
   }
   const provas = [...melhoresProvas.values()]
 
-  const notasCursos = avaliacoes
-    .filter((item) => usuariosNoEscopo.has(item.usuarioId) && cursosNoEscopo.has(item.cursoId))
-    .map((item) => item.nota)
+  const avaliacoesEscopo = avaliacoes.filter(
+    (item) => usuariosNoEscopo.has(item.usuarioId) && cursosNoEscopo.has(item.cursoId),
+  )
+  const notasCursos = avaliacoesEscopo.map((item) => item.nota)
+  const usuarioPorId = new Map(usuariosEscopo.map((usuario) => [usuario.id, usuario]))
+  const comentarios = avaliacoesEscopo
+    .filter((item) => item.comentario?.trim())
+    .sort((a, b) => b.atualizadoEm.getTime() - a.atualizadoEm.getTime())
+    .slice(0, 40)
+    .map((item) => {
+      const autor = usuarioPorId.get(item.usuarioId)
+      const curso = cursoPorId.get(item.cursoId)
+      return {
+        id: item.id,
+        author: autor?.nome ?? 'Colaborador',
+        role: autor?.cargo || autor?.setorNome || 'Colaborador',
+        sectorName: autor?.setorNome ?? null,
+        courseTitle: curso?.titulo ?? 'Curso',
+        category: curso?.categoria ?? '',
+        rating: item.nota,
+        comment: item.comentario!.trim(),
+        createdAt: item.atualizadoEm.toISOString(),
+      }
+    })
+  const ratingDistribution = [5, 4, 3, 2, 1].map((stars) => ({
+    stars,
+    count: notasCursos.filter((nota) => nota === stars).length,
+  }))
+
+  const certificadosCursoEscopo = certificadosCurso.filter(
+    (item) => usuariosNoEscopo.has(item.usuarioId) && cursosNoEscopo.has(item.cursoId),
+  )
+  const trilhasComCurso = new Set(
+    filtro.cursoId
+      ? trilhas.filter((trilha) => trilha.cursos.some((item) => item.cursoId === filtro.cursoId)).map((trilha) => trilha.id)
+      : trilhas.map((trilha) => trilha.id),
+  )
+  const certificadosTrilhaEscopo = certificadosTrilha.filter((item) => {
+    if (!usuariosNoEscopo.has(item.usuarioId)) return false
+    if (filtro.trilhaId) return item.trilhaId === filtro.trilhaId
+    return trilhasComCurso.has(item.trilhaId)
+  })
 
   const sessoesEscopo = sessoes.filter(
     (item) => usuariosNoEscopo.has(item.usuarioId) && (!item.cursoId || cursosNoEscopo.has(item.cursoId)),
@@ -262,6 +359,65 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
     if (conclusaoPorChave.has(chave)) conclusaoPorChave.set(chave, (conclusaoPorChave.get(chave) ?? 0) + 1)
   }
   const emAndamento = pares.filter((par) => par.status === 'em_andamento').length
+  const minutosPorAluno = new Map<string, number>()
+  for (const sessao of sessoesEscopo) {
+    minutosPorAluno.set(sessao.usuarioId, (minutosPorAluno.get(sessao.usuarioId) ?? 0) + sessao.minutos)
+  }
+  const engajadosMap = new Map<
+    string,
+    {
+      id: string
+      userName: string
+      studyMinutes: number
+      assignedCount: number
+      startedCount: number
+      completedCount: number
+      startedProgressSum: number
+      lastAccessAt: Date | null
+    }
+  >()
+  for (const par of pares) {
+    const atual = engajadosMap.get(par.usuario.id) ?? {
+      id: par.usuario.id,
+      userName: par.usuario.nome,
+      studyMinutes: minutosPorAluno.get(par.usuario.id) ?? 0,
+      assignedCount: 0,
+      startedCount: 0,
+      completedCount: 0,
+      startedProgressSum: 0,
+      lastAccessAt: null,
+    }
+    atual.assignedCount += 1
+    if (par.status !== 'pendente') {
+      atual.startedCount += 1
+      atual.startedProgressSum += par.progresso
+    }
+    if (par.status === 'concluido') atual.completedCount += 1
+    const acesso = matriculaPorPar.get(`${par.usuario.id}:${par.cursoId}`)?.ultimoAcessoEm ?? null
+    if (acesso && (!atual.lastAccessAt || acesso > atual.lastAccessAt)) atual.lastAccessAt = acesso
+    engajadosMap.set(par.usuario.id, atual)
+  }
+  const engaged = [...engajadosMap.values()]
+    .filter((item) => item.studyMinutes > 0 || item.startedCount > 0)
+    .map((item) => ({
+      id: item.id,
+      userName: item.userName,
+      studyMinutes: item.studyMinutes,
+      assignedCount: item.assignedCount,
+      startedCount: item.startedCount,
+      completedCount: item.completedCount,
+      averageProgress: item.startedCount === 0 ? 0 : Math.round(item.startedProgressSum / item.startedCount),
+      lastAccessAt: item.lastAccessAt?.toISOString() ?? null,
+    }))
+    .sort(
+      (a, b) =>
+        b.studyMinutes - a.studyMinutes ||
+        b.completedCount - a.completedCount ||
+        b.startedCount - a.startedCount ||
+        b.averageProgress - a.averageProgress ||
+        (b.lastAccessAt ?? '').localeCompare(a.lastAccessAt ?? '') ||
+        a.userName.localeCompare(b.userName, 'pt-BR'),
+    )
 
   const concluidos = pares.filter((par) => par.status === 'concluido').length
   const obrigatoriosAbertos = pares.filter((par) => par.obrigatorio && par.status !== 'concluido')
@@ -357,8 +513,96 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
       examAverage: media(provas.map((prova) => prova.nota)),
       examApprovalRate: taxa(provas.filter((prova) => prova.aprovado).length, provas.length),
       courseRating: media(notasCursos),
+      ratingCount: notasCursos.length,
+      certificateCount: certificadosCursoEscopo.length + certificadosTrilhaEscopo.length,
+      courseCertificateCount: certificadosCursoEscopo.length,
+      trailCertificateCount: certificadosTrilhaEscopo.length,
       studyMinutes: minutosEstudo,
     },
+    ratingDistribution,
+    comments: comentarios,
+    assignments: pares
+      .map((par) => ({
+        id: `${par.usuario.id}:${par.cursoId}`,
+        userName: par.usuario.nome,
+        sectorName: par.usuario.setorNome,
+        courseTitle: par.cursoTitulo,
+        category: cursoPorId.get(par.cursoId)?.categoria ?? '',
+        status: par.status,
+        progress: par.progresso,
+        mandatory: par.obrigatorio,
+        assignedAt: par.assignedAt.toISOString(),
+        completedAt: par.completedAt?.toISOString() ?? null,
+      }))
+      .sort(
+        (a, b) =>
+          a.userName.localeCompare(b.userName, 'pt-BR') || a.courseTitle.localeCompare(b.courseTitle, 'pt-BR'),
+      ),
+    exams: provas
+      .map((prova) => ({
+        id: prova.id,
+        userName: usuarioPorId.get(prova.usuarioId)?.nome ?? 'Colaborador',
+        sectorName: usuarioPorId.get(prova.usuarioId)?.setorNome ?? null,
+        courseTitle: cursoPorId.get(prova.cursoId)?.titulo ?? 'Curso',
+        category: cursoPorId.get(prova.cursoId)?.categoria ?? '',
+        examTitle: prova.provaTitulo || prova.etapaTitulo,
+        score: prova.nota,
+        approved: prova.aprovado,
+        takenAt: prova.criadoEm.toISOString(),
+      }))
+      .sort((a, b) => b.takenAt.localeCompare(a.takenAt) || a.userName.localeCompare(b.userName, 'pt-BR')),
+    ratings: avaliacoesEscopo
+      .map((item) => {
+        const autor = usuarioPorId.get(item.usuarioId)
+        const curso = cursoPorId.get(item.cursoId)
+        return {
+          id: item.id,
+          userName: autor?.nome ?? 'Colaborador',
+          sectorName: autor?.setorNome ?? null,
+          courseTitle: curso?.titulo ?? 'Curso',
+          category: curso?.categoria ?? '',
+          rating: item.nota,
+          comment: item.comentario?.trim() || null,
+          createdAt: item.atualizadoEm.toISOString(),
+        }
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.userName.localeCompare(b.userName, 'pt-BR')),
+    certificates: [
+      ...certificadosCursoEscopo.map((item) => {
+        const curso = cursoPorId.get(item.cursoId)
+        return {
+          id: item.id,
+          kind: 'curso' as const,
+          userName: usuarioPorId.get(item.usuarioId)?.nome ?? 'Colaborador',
+          sectorName: usuarioPorId.get(item.usuarioId)?.setorNome ?? null,
+          title: curso?.titulo ?? 'Curso',
+          category: curso?.categoria ?? '',
+          hours: curso?.cargaHoraria ?? 0,
+          coursesCount: null,
+          code: item.codigo,
+          issuedAt: item.emitidoEm.toISOString(),
+        }
+      }),
+      ...certificadosTrilhaEscopo.map((item) => {
+        const trilha = trilhas.find((entry) => entry.id === item.trilhaId)
+        const hours = (trilha?.cursos ?? []).reduce(
+          (total, curso) => total + (cursoPorId.get(curso.cursoId)?.cargaHoraria ?? 0),
+          0,
+        )
+        return {
+          id: item.id,
+          kind: 'trilha' as const,
+          userName: usuarioPorId.get(item.usuarioId)?.nome ?? 'Colaborador',
+          sectorName: usuarioPorId.get(item.usuarioId)?.setorNome ?? null,
+          title: trilha?.titulo ?? 'Trilha',
+          category: 'Trilha',
+          hours,
+          coursesCount: trilha?.cursos.length ?? 0,
+          code: item.codigo,
+          issuedAt: item.emitidoEm.toISOString(),
+        }
+      }),
+    ].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt) || a.userName.localeCompare(b.userName, 'pt-BR')),
     status: {
       completed: concluidos,
       inProgress: emAndamento,
@@ -374,6 +618,7 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
       label: rotuloSerie(chave),
       completed: conclusaoPorChave.get(chave) ?? 0,
     })),
+    engaged,
     overdue: atrasados
       .map((par) => ({
         id: `${par.usuario.id}:${par.cursoId}`,
@@ -390,6 +635,7 @@ export async function montarIndicadores(filtro: FiltroIndicadores, agora = new D
         userName: par.usuario.nome,
         sectorName: par.usuario.setorNome,
         courseTitle: par.cursoTitulo,
+        category: cursoPorId.get(par.cursoId)?.categoria ?? '',
         mandatory: par.obrigatorio,
         assignedAt: par.assignedAt.toISOString(),
       }))

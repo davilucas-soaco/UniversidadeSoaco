@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext'
 import type { UserRole } from '@/types'
 
 export const FIRST_ACCESS_PATH = '/primeiro-acesso'
+export const TERMS_PATH = '/aceite-termos'
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { status, user } = useAuth()
@@ -24,6 +25,10 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (user.mustChangePassword && location.pathname !== FIRST_ACCESS_PATH) {
     return <Navigate to={FIRST_ACCESS_PATH} replace />
+  }
+
+  if (!user.mustChangePassword && user.mustAcceptTerms && location.pathname !== TERMS_PATH) {
+    return <Navigate to={TERMS_PATH} replace />
   }
 
   return <>{children}</>

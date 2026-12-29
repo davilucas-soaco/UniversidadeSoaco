@@ -1,4 +1,5 @@
 import { prisma } from '../config/prisma.js'
+import { TERMOS_VERSAO } from '../config/termos.js'
 
 export type UsuarioSessao = {
   id: string
@@ -14,6 +15,7 @@ export type UsuarioSessao = {
   photoUrl: string | null
   classes: string[]
   mustChangePassword: boolean
+  mustAcceptTerms: boolean
 }
 
 const papelLabel: Record<string, string> = {
@@ -53,5 +55,6 @@ export async function carregarUsuarioSessao(usuarioId: string): Promise<UsuarioS
     photoUrl: usuario.fotoUrl,
     classes: usuario.classes.map((item) => item.classe.nome),
     mustChangePassword: usuario.trocarSenha,
+    mustAcceptTerms: usuario.termosVersao !== TERMOS_VERSAO,
   }
 }

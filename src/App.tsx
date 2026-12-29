@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { FIRST_ACCESS_PATH, RequireAuth, RequireRole } from '@/components/auth/RequireAuth'
+import { FIRST_ACCESS_PATH, RequireAuth, RequireRole, TERMS_PATH } from '@/components/auth/RequireAuth'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AdminContentsPage } from '@/pages/AdminContentsPage'
 import { AdminIndicatorsPage } from '@/pages/AdminIndicatorsPage'
@@ -11,6 +11,7 @@ import { CoursesPage } from '@/pages/CoursesPage'
 import { FirstAccessPage } from '@/pages/FirstAccessPage'
 import { LessonPage } from '@/pages/LessonPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { TermsAcceptPage } from '@/pages/TermsAcceptPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { SettingsPage } from '@/pages/SettingsPage'
@@ -34,6 +35,14 @@ export default function App() {
         element={
           <RequireAuth>
             <FirstAccessPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path={TERMS_PATH.slice(1)}
+        element={
+          <RequireAuth>
+            <TermsAcceptPage />
           </RequireAuth>
         }
       />

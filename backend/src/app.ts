@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { requireAuth } from './middleware/auth.js'
 import { requireRole } from './middleware/requireRole.js'
+import { requireTerms } from './middleware/requireTerms.js'
 import adminCursoRoutes from './routes/adminCursoRoutes.js'
 import adminIndicadorRoutes from './routes/adminIndicadorRoutes.js'
 import adminRoutes from './routes/adminRoutes.js'
@@ -30,15 +31,15 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true })
 })
 app.use('/api/auth', authRoutes)
-app.use('/api/me', requireAuth, meRoutes)
-app.use('/api/cursos', requireAuth, cursoRoutes)
-app.use('/api/trilhas', requireAuth, trilhaRoutes)
-app.use('/api/admin/cursos', requireAuth, requireRole('administrador', 'gestor_conteudo'), adminCursoRoutes)
-app.use('/api/admin/indicadores', requireAuth, requireRole('administrador', 'gestor_conteudo'), adminIndicadorRoutes)
-app.use('/api/admin/email', requireAuth, requireRole('administrador'), emailRoutes)
-app.use('/api/admin/provas', requireAuth, requireRole('administrador', 'gestor_conteudo'), provaRoutes)
-app.use('/api/admin/trilhas', requireAuth, requireRole('administrador', 'gestor_conteudo'), adminTrilhaRoutes)
-app.use('/api/admin', requireAuth, requireRole('administrador'), adminRoutes)
+app.use('/api/me', requireAuth, requireTerms, meRoutes)
+app.use('/api/cursos', requireAuth, requireTerms, cursoRoutes)
+app.use('/api/trilhas', requireAuth, requireTerms, trilhaRoutes)
+app.use('/api/admin/cursos', requireAuth, requireTerms, requireRole('administrador', 'gestor_conteudo'), adminCursoRoutes)
+app.use('/api/admin/indicadores', requireAuth, requireTerms, requireRole('administrador', 'gestor_conteudo'), adminIndicadorRoutes)
+app.use('/api/admin/email', requireAuth, requireTerms, requireRole('administrador'), emailRoutes)
+app.use('/api/admin/provas', requireAuth, requireTerms, requireRole('administrador', 'gestor_conteudo'), provaRoutes)
+app.use('/api/admin/trilhas', requireAuth, requireTerms, requireRole('administrador', 'gestor_conteudo'), adminTrilhaRoutes)
+app.use('/api/admin', requireAuth, requireTerms, requireRole('administrador'), adminRoutes)
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Rota não encontrada.' })
 })
