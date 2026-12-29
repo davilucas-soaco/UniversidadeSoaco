@@ -69,6 +69,7 @@ export function MediaHub({
   const [speedIndex, setSpeedIndex] = useState(1)
   const [page, setPage] = useState(1)
   const [documentIndex, setDocumentIndex] = useState(0)
+  const [cinema, setCinema] = useState(false)
   const barRef = useRef<HTMLDivElement>(null)
   // Aulas vindas de etapas têm vídeo e documentos próprios; as demais usam o conteúdo do curso.
   const staged = Boolean(lesson.stageId)
@@ -203,7 +204,7 @@ export function MediaHub({
         <div
           className={cn(
             'group relative flex w-full flex-col justify-between overflow-hidden bg-black select-none ring-1 ring-white/5',
-            'aspect-video',
+            cinema ? 'fixed inset-0 z-50 aspect-auto h-screen' : 'aspect-video',
           )}
         >
           <div className="absolute inset-0 opacity-80">

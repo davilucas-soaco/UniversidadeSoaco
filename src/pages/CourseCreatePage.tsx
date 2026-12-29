@@ -6,6 +6,7 @@ import { AudiencePicker } from '@/components/admin/AudiencePicker'
 import { ExamEditorModal } from '@/components/admin/ExamEditorModal'
 import { CertificateModal } from '@/components/certificates/CertificateModal'
 import { audienceReach, type AudienceSelection } from '@/lib/audience'
+import type { AdminCourseInput } from '@/types'
 import { hoursLabel, type CertificateData } from '@/lib/certificate'
 import { hoursFromSeconds, measureCourse } from '@/lib/courseDuration'
 import { StageEditor } from '@/components/admin/StageEditor'
@@ -358,7 +359,7 @@ export function CourseCreatePage() {
       return showToast('Defina o prazo do curso obrigatório em dias úteis.')
     }
 
-    const input = {
+    const input: AdminCourseInput = {
       title: form.title.trim(),
       category: form.category,
       description: form.description.trim(),
