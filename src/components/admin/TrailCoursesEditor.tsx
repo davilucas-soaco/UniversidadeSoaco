@@ -121,7 +121,7 @@ export function TrailCoursesEditor({
         </label>
 
         {open && available > 0 ? (
-          <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-xl border border-line bg-elevated shadow-float">
+          <div className="absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-line bg-elevated shadow-float">
             {suggestions.length === 0 ? (
               <p className="px-4 py-3 text-sm text-muted">Nenhum curso encontrado para "{query}".</p>
             ) : (
@@ -197,7 +197,7 @@ export function TrailCoursesEditor({
                 setDropIndex(event.clientY < rect.top + rect.height / 2 ? index : index + 1)
               }}
               className={cn(
-                'group relative flex items-center gap-3 rounded-xl border p-2.5 pr-3 transition',
+                'group relative flex items-center gap-2.5 rounded-xl border py-2 pr-1 pl-2.5 transition sm:gap-3 sm:p-2.5 sm:pr-3',
                 readOnly ? 'border-line bg-fill' : 'border-line bg-surface',
                 dragIndex === index && 'opacity-40',
                 dropIndex === index && dragIndex !== null && 'before:absolute before:inset-x-3 before:-top-[5px] before:h-0.5 before:rounded-full before:bg-accent',
@@ -208,7 +208,7 @@ export function TrailCoursesEditor({
               )}
             >
               {readOnly ? null : (
-                <GripVertical size={16} className="shrink-0 cursor-grab text-muted active:cursor-grabbing" aria-hidden />
+                <GripVertical size={16} className="shrink-0 cursor-grab max-sm:hidden text-muted active:cursor-grabbing" aria-hidden />
               )}
               <span
                 className={cn(
@@ -227,7 +227,7 @@ export function TrailCoursesEditor({
                 className="hidden h-10 w-[72px] shrink-0 rounded-lg sm:block"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-ink">{course.title}</p>
+                <p className="text-sm leading-snug font-semibold text-ink max-sm:line-clamp-2 sm:truncate">{course.title}</p>
                 <p className="truncate text-xs text-muted">
                   {course.category} · {hoursLabel(course.durationHours)}
                 </p>
@@ -240,7 +240,7 @@ export function TrailCoursesEditor({
                   aria-label={`Subir ${course.title}`}
                   disabled={index === 0}
                   onClick={() => onChange(move(value, index, index - 1))}
-                  className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-70"
+                  className="rounded-lg px-2 py-3.5 text-muted sm:p-2 transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-35"
                 >
                   <ArrowUp size={15} />
                 </button>
@@ -250,7 +250,7 @@ export function TrailCoursesEditor({
                   aria-label={`Descer ${course.title}`}
                   disabled={index === selected.length - 1}
                   onClick={() => onChange(move(value, index, index + 1))}
-                  className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-70"
+                  className="rounded-lg px-2 py-3.5 text-muted sm:p-2 transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-35"
                 >
                   <ArrowDown size={15} />
                 </button>
@@ -259,7 +259,7 @@ export function TrailCoursesEditor({
                   title="Remover da trilha"
                   aria-label={`Remover ${course.title} da trilha`}
                   onClick={() => onChange(value.filter((id) => id !== course.id))}
-                  className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-danger"
+                  className="rounded-lg px-2 py-3.5 text-muted sm:p-2 transition hover:bg-fill hover:text-danger"
                 >
                   <X size={15} />
                 </button>

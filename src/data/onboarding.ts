@@ -6,6 +6,8 @@ export type OnboardingStep = {
   description: string
   element: string
   position: TourPosition
+  /** Versão do passo quando o alvo do desktop não está na tela (celular e tablet). */
+  mobile?: Partial<Pick<OnboardingStep, 'title' | 'description' | 'element' | 'position'>>
 }
 
 export type OnboardingTourDefinition = {
@@ -26,6 +28,10 @@ const replayStep: OnboardingStep = {
   description: 'Cada tela tem o próprio tutorial. Clique aqui para rever as orientações da tela em que você estiver.',
   element: '#tour-tutorial',
   position: 'bottom',
+  mobile: {
+    element: '#tour-account',
+    description: 'Cada tela tem o próprio tutorial. Abra o menu da sua conta para rever as orientações da tela em que você estiver.',
+  },
 }
 
 const dashboardTour: OnboardingTourDefinition = {
@@ -49,6 +55,12 @@ const dashboardTour: OnboardingTourDefinition = {
         'Pelo menu à esquerda você acessa Dashboard e Meus Cursos. Quem administra a universidade também vê as áreas de gestão. Perfil, ajuda e saída ficam no menu da sua conta, no topo.',
       element: '#tour-collaborator-nav',
       position: 'right',
+      mobile: {
+        title: 'Menu',
+        description: 'A barra na parte de baixo leva às telas principais. Perfil, ajuda, tema e saída ficam no menu da sua conta, no topo.',
+        element: '#tour-mobile-nav',
+        position: 'top',
+      },
     },
     {
       id: 'contents-tab',
@@ -57,6 +69,7 @@ const dashboardTour: OnboardingTourDefinition = {
         'Aqui ficam os cursos atribuídos a você. É o caminho principal para iniciar ou continuar um treinamento.',
       element: '#tour-nav-contents',
       position: 'right',
+      mobile: { element: '#tour-mobile-contents', position: 'top' },
     },
     {
       id: 'indicators',
@@ -86,7 +99,7 @@ const dashboardTour: OnboardingTourDefinition = {
       id: 'header',
       title: 'Busca, avisos e conta',
       description:
-        'No topo você pesquisa as telas, troca o tema, reabre o tutorial, acompanha notificações e acessa o menu da sua conta.',
+        'No topo você pesquisa as telas, acompanha as notificações e acessa o menu da sua conta. Também é por ali que você troca o tema e reabre o tutorial.',
       element: '#tour-header-tools',
       position: 'bottom',
     },
@@ -271,6 +284,11 @@ const adminCoursesTour: OnboardingTourDefinition = {
         'Pesquise na busca acima e filtre ou ordene clicando no cabeçalho das colunas. Nas ações de cada linha você destina o público, vê as configurações do curso, testa a visão do aluno ou exclui o curso.',
       element: `${tour('admin-courses-table')} thead`,
       position: 'bottom',
+      mobile: {
+        element: `${tour('admin-courses-table')} [data-table-toolbar]`,
+        description:
+          'Pesquise pelo nome e use o botão ao lado da busca para filtrar e ordenar. Em cada curso você destina o público, abre as configurações, simula a visão do aluno ou exclui.',
+      },
     },
     replayStep,
   ],
@@ -435,6 +453,11 @@ const usersTour: OnboardingTourDefinition = {
         'Pesquise por nome ou e-mail na busca acima e filtre ou ordene clicando no cabeçalho das colunas. Nas ações de cada linha você edita ou exclui o colaborador.',
       element: `${tour('users-table')} thead`,
       position: 'bottom',
+      mobile: {
+        element: `${tour('users-table')} [data-table-toolbar]`,
+        description:
+          'Pesquise por nome ou e-mail e use o botão ao lado da busca para filtrar e ordenar. Em cada colaborador você edita, desativa ou exclui o acesso.',
+      },
     },
     replayStep,
   ],
@@ -503,7 +526,7 @@ const settingsTour: OnboardingTourDefinition = {
       id: 'panel',
       title: 'Cadastro da seção',
       description:
-        'Adicione itens pelo botão do topo. Passe o mouse sobre um item para editar ou excluir; com muitos itens, use a busca.',
+        'Adicione itens pelo botão do topo. Cada item tem os botões de editar e excluir; com muitos itens, use a busca.',
       element: tour('settings-panel'),
       position: 'left',
     },
@@ -531,6 +554,12 @@ const generalTour: OnboardingTourDefinition = {
         'Pelo menu à esquerda você acessa Dashboard e Meus Cursos. Quem administra a universidade também vê as áreas de gestão.',
       element: '#tour-collaborator-nav',
       position: 'right',
+      mobile: {
+        title: 'Menu',
+        description: 'A barra na parte de baixo leva às telas principais da Universidade.',
+        element: '#tour-mobile-nav',
+        position: 'top',
+      },
     },
     {
       id: 'header',

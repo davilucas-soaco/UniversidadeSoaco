@@ -81,8 +81,8 @@ export function LessonWorkspace({
   const [noteDraft, setNoteDraft] = useState('')
 
   return (
-    <div className="flex flex-col gap-6 rounded-xl border border-line bg-surface p-6 shadow-xl">
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-line pb-1" role="tablist">
+    <div className="flex flex-col gap-6 rounded-xl border border-line bg-surface p-4 shadow-xl max-sm:gap-5 max-sm:pt-2 sm:p-6">
+      <div className="flex items-center overflow-x-auto max-sm:-mx-2 sm:gap-2 border-b border-line pb-1" role="tablist">
         {tabs.map(({ value, label, Icon }) => (
           <button
             key={value}
@@ -91,17 +91,17 @@ export function LessonWorkspace({
             aria-selected={tab === value}
             onClick={() => onTabChange(value)}
             className={cn(
-              'flex items-center gap-2 rounded-t-lg border-b-2 px-4 py-2.5 font-display text-sm whitespace-nowrap transition-all',
+              'flex items-center gap-2 rounded-t-lg border-b-2 px-4 py-2.5 font-display text-sm whitespace-nowrap transition-all max-sm:relative max-sm:min-w-0 max-sm:flex-1 max-sm:flex-col max-sm:gap-1 max-sm:px-0.5 max-sm:text-[11px]',
               tab === value ? 'border-accent font-semibold text-accent' : 'border-transparent text-muted hover:text-ink',
             )}
           >
             <Icon size={18} />
             <span>{label}</span>
             {value === 'notes' && notes.length ? (
-              <span className="rounded-full bg-fill px-1.5 text-[10px] text-muted">{notes.length}</span>
+              <span className="rounded-full bg-fill px-1.5 text-[10px] text-muted max-sm:absolute max-sm:top-1 max-sm:left-[calc(50%+0.5rem)]">{notes.length}</span>
             ) : null}
             {value === 'discussion' && posts.length ? (
-              <span className="rounded-full bg-fill px-1.5 text-[10px] text-muted">{posts.length}</span>
+              <span className="rounded-full bg-fill px-1.5 text-[10px] text-muted max-sm:absolute max-sm:top-1 max-sm:left-[calc(50%+0.5rem)]">{posts.length}</span>
             ) : null}
           </button>
         ))}
@@ -111,7 +111,7 @@ export function LessonWorkspace({
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-2">
             <h2 className="font-display text-lg font-bold text-ink">Resumo</h2>
-            <p className="text-base leading-relaxed text-muted">{course.description}</p>
+            <p className="text-sm leading-relaxed text-muted sm:text-base">{course.description || 'Este curso ainda não tem descrição.'}</p>
           </div>
         </div>
       ) : null}
@@ -140,7 +140,7 @@ export function LessonWorkspace({
                 link.click()
                 URL.revokeObjectURL(url)
               }}
-              className="flex items-center gap-1.5 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink hover:brightness-110"
+              className="flex items-center gap-1.5 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink hover:brightness-110 max-sm:h-10"
             >
               <Download size={16} className="text-accent" /> Exportar
             </button>
@@ -164,7 +164,7 @@ export function LessonWorkspace({
                   onAddNote(noteDraft.trim())
                   setNoteDraft('')
                 }}
-                className="rounded-lg bg-accent px-4 py-2 font-display text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-70"
+                className="rounded-lg bg-accent px-4 py-2 font-display max-sm:h-11 max-sm:w-full text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-70"
               >
                 Salvar anotação
               </button>
@@ -188,7 +188,7 @@ export function LessonWorkspace({
                   type="button"
                   title="Excluir nota"
                   onClick={() => onDeleteNote(note.id)}
-                  className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-fill hover:text-danger"
+                  className="shrink-0 rounded-lg p-1.5 text-muted max-sm:-m-2 max-sm:p-3 transition-colors hover:bg-fill hover:text-danger"
                 >
                   <Trash2 size={16} />
                 </button>

@@ -136,7 +136,7 @@ function ContentRow({
           </span>
         ) : null}
       </span>
-      {row.leader ? <span aria-hidden className="relative z-10 my-auto h-px min-w-8 flex-1 bg-muted/40" /> : <span className="min-w-8 flex-1" />}
+      {row.leader ? <span aria-hidden className="relative z-10 my-auto h-px w-5 bg-muted/40 sm:w-auto sm:min-w-8 sm:flex-1" /> : <span className="w-5 sm:w-auto sm:min-w-8 sm:flex-1" />}
       <span className="relative z-10 flex w-4 shrink-0 items-center justify-center">
         <span
           aria-hidden
@@ -315,7 +315,7 @@ export function CurriculumPanel({
 
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-card">
-      <div className="flex flex-col gap-3 px-5 pt-5 pb-3">
+      <div className="flex flex-col gap-3 px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Route size={20} className="text-accent" />
@@ -341,7 +341,7 @@ export function CurriculumPanel({
         </div>
       </div>
 
-      <div className="max-h-[calc(100vh-320px)] overflow-y-auto pb-2">{track}</div>
+      <div className="pb-2 lg:max-h-[calc(100vh-320px)] lg:overflow-y-auto">{track}</div>
     </div>
   )
 }

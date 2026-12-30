@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Maximize, Minimize, RotateCcw, Send, Time
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { useFeedback } from '@/context/FeedbackContext'
+import { useFullscreen } from '@/hooks/useFullscreen'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { formatClock } from '@/lib/format'
@@ -30,7 +31,13 @@ export function ExamPlayer({
 }) {
   const { showToast } = useFeedback()
   const rootRef = useRef<HTMLDivElement>(null)
-  const [fullscreen, setFullscreen] = useState(false)
+  const {
+    active: fullscreen,
+    fallback: fullscreenFallback,
+    enter: enterFullscreen,
+    exit: exitFullscreen,
+    toggle: toggleFullscreen,
+  } = useFullscreen(rootRef)
   const [phase, setPhase] = useState<Phase>('intro')
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [index, setIndex] = useState(0)
@@ -50,28 +57,8 @@ export function ExamPlayer({
   }, [phase])
 
   useEffect(() => {
-    const onChange = () => setFullscreen(document.fullscreenElement === rootRef.current)
-    document.addEventListener('fullscreenchange', onChange)
-    return () => document.removeEventListener('fullscreenchange', onChange)
-  }, [])
-
-  useEffect(() => {
-    if (phase === 'answering') return
-    if (document.fullscreenElement === rootRef.current) void document.exitFullscreen()
-  }, [phase])
-
-  const enterFullscreen = () => {
-    const node = rootRef.current
-    if (!node || document.fullscreenElement === node) return
-    void node.requestFullscreen().catch(() => {
-      showToast('Não foi possível abrir a prova em tela cheia.')
-    })
-  }
-
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement === rootRef.current) void document.exitFullscreen()
-    else enterFullscreen()
-  }
+    if (phase !== 'answering') exitFullscreen()
+  }, [exitFullscreen, phase])
 
   const total = exam.questions.length
   const question = exam.questions[index]
@@ -114,12 +101,15 @@ export function ExamPlayer({
   const shell = (children: ReactNode) => (
     <div
       ref={rootRef}
-      className="relative w-full bg-canvas [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-canvas [&:-webkit-full-screen]:h-screen [&:-webkit-full-screen]:w-screen [&:-webkit-full-screen]:overflow-y-auto [&:-webkit-full-screen]:bg-canvas"
+      className={cn(
+        fullscreenFallback && 'soaco-fullscreen-fallback overflow-y-auto overscroll-contain',
+        'relative w-full bg-canvas [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-canvas [&:-webkit-full-screen]:h-screen [&:-webkit-full-screen]:w-screen [&:-webkit-full-screen]:overflow-y-auto [&:-webkit-full-screen]:bg-canvas',
+      )}
     >
-      <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-2 sm:top-4 sm:right-4">
         {phase === 'answering' ? (
           <div
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-elevated px-2.5 font-display text-sm text-ink tabular-nums"
+            className="flex h-10 items-center gap-1.5 rounded-lg border sm:h-8 border-line bg-elevated px-2.5 font-display text-sm text-ink tabular-nums"
             aria-live="polite"
             aria-label={`Tempo da prova ${formatClock(elapsedSec)}`}
           >
@@ -133,7 +123,7 @@ export function ExamPlayer({
           title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
           aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
           aria-pressed={fullscreen}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-elevated text-muted transition-colors hover:text-ink"
+          className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-elevated text-muted sm:h-8 sm:w-8 transition-colors hover:text-ink"
         >
           {fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
         </button>
@@ -144,7 +134,7 @@ export function ExamPlayer({
 
   if (phase === 'intro') {
     return shell(
-      <div className={cn('flex min-h-[280px] w-full flex-col items-center justify-center bg-canvas px-8 py-12 text-center', fullscreen && 'min-h-screen')}>
+      <div className={cn('flex min-h-[280px] w-full flex-col items-center justify-center bg-canvas px-5 pt-16 pb-10 text-center sm:px-8 sm:py-12', fullscreen && 'min-h-screen')}>
         <p className="text-sm text-muted">
           {total} {total === 1 ? 'pergunta' : 'perguntas'} · aprovação com {exam.passingScore}%
           {summary
@@ -170,7 +160,7 @@ export function ExamPlayer({
 
   if (phase === 'result' && result) {
     return shell(
-      <div className={cn('flex w-full flex-col gap-6 bg-canvas px-6 py-8', fullscreen && 'min-h-screen')}>
+      <div className={cn('flex w-full flex-col gap-6 bg-canvas px-4 pt-14 pb-8 sm:px-6 sm:pt-8', fullscreen && 'min-h-screen')}>
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="font-display text-3xl text-ink">{result.score}%</p>
           <h2 className="font-display text-xl text-ink">{result.approved ? 'Aprovado.' : 'Ainda não aprovado.'}</h2>
@@ -226,12 +216,12 @@ export function ExamPlayer({
     <div
       className={cn(
         'flex w-full flex-col bg-surface [background-image:radial-gradient(ellipse_72%_48%_at_50%_18%,var(--soaco-elevated),transparent_72%)]',
-        fullscreen ? 'min-h-screen' : 'min-h-[640px]',
+        fullscreen ? 'min-h-dvh' : 'sm:min-h-[640px]',
       )}
     >
-      <div className="mx-auto w-full max-w-2xl px-6 pt-8">
+      <div className="mx-auto w-full max-w-2xl px-4 pt-16 sm:px-6 sm:pt-8">
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between pr-12 font-display text-xs">
+          <div className="flex items-center justify-between font-display text-xs sm:pr-28">
             <span className="font-semibold text-ink">
               Pergunta {index + 1} de {total}
             </span>
@@ -246,8 +236,8 @@ export function ExamPlayer({
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-2xl px-6 pt-6 pb-8">
-        <div className="w-full rounded-2xl border border-line bg-elevated p-4 shadow-float">
+      <div className="mx-auto w-full max-w-2xl px-4 pt-5 pb-8 sm:px-6 sm:pt-6">
+        <div className="w-full rounded-2xl border border-line bg-elevated p-3 shadow-float sm:p-4">
           <div role="radiogroup" aria-label={`Opções da pergunta ${index + 1}`} className="flex flex-col gap-2">
             {question.options.map((option, optionIndex) => {
               const selected = answers[question.id] === option.id
@@ -259,7 +249,7 @@ export function ExamPlayer({
                   aria-checked={selected}
                   onClick={() => setAnswers((current) => ({ ...current, [question.id]: option.id }))}
                   className={cn(
-                    'soaco-press flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition',
+                    'soaco-press flex min-h-14 items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm transition sm:px-4 sm:py-3.5',
                     selected ? 'border-ink bg-canvas text-ink' : 'border-transparent bg-fill text-ink hover:border-line',
                   )}
                 >
@@ -286,7 +276,7 @@ export function ExamPlayer({
               aria-current={position === index}
               onClick={() => setIndex(position)}
               className={cn(
-                'h-7 w-7 rounded-lg text-[11px] font-semibold transition',
+                'h-10 w-10 rounded-lg text-xs font-semibold transition sm:h-7 sm:w-7 sm:text-[11px]',
                 position === index
                   ? 'bg-ink text-canvas'
                   : answers[item.id]
@@ -298,7 +288,7 @@ export function ExamPlayer({
             </button>
           ))}
         </div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 max-sm:[&>button]:h-11 max-sm:[&>button]:px-4">
           <Button variant="ghost" icon={<ArrowLeft size={16} />} disabled={index === 0} onClick={() => setIndex(index - 1)}>
             Anterior
           </Button>

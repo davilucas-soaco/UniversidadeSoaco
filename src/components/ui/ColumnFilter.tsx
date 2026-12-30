@@ -92,19 +92,23 @@ export function ColumnFilter({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false)
     }
-    const close = () => setOpen(false)
+    // O teclado do celular muda só a altura da janela: não é motivo para fechar o filtro.
+    const width = window.innerWidth
+    const onResize = () => {
+      if (window.innerWidth !== width) setOpen(false)
+    }
     const onScroll = (event: Event) => {
       if (popoverRef.current?.contains(event.target as Node)) return
       setOpen(false)
     }
     document.addEventListener('pointerdown', onPointer)
     document.addEventListener('keydown', onKey)
-    window.addEventListener('resize', close)
+    window.addEventListener('resize', onResize)
     window.addEventListener('scroll', onScroll, true)
     return () => {
       document.removeEventListener('pointerdown', onPointer)
       document.removeEventListener('keydown', onKey)
-      window.removeEventListener('resize', close)
+      window.removeEventListener('resize', onResize)
       window.removeEventListener('scroll', onScroll, true)
     }
   }, [open])
@@ -213,7 +217,7 @@ export function ColumnFilter({
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Pesquisar"
                     className="w-full bg-transparent text-xs tracking-normal text-ink placeholder:text-muted focus:outline-none"
-                    autoFocus
+                    autoFocus={window.matchMedia('(pointer: fine)').matches}
                   />
                 </label>
               </div>
@@ -262,12 +266,15 @@ export function ColumnFilter({
   )
 }
 
-function CheckRow({
+export function CheckRow({
+  large = false,
   checked,
   onToggle,
   label,
   count,
 }: {
+  /** Linha mais alta, para o toque. */
+  large?: boolean
   checked: boolean
   onToggle: () => void
   label: string
@@ -279,7 +286,10 @@ function CheckRow({
       role="checkbox"
       aria-checked={checked}
       onClick={onToggle}
-      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs tracking-normal text-ink hover:bg-fill"
+      className={cn(
+        'flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left tracking-normal text-ink hover:bg-fill',
+        large ? 'min-h-11 py-2 text-sm' : 'py-1.5 text-xs',
+      )}
     >
       <span
         className={cn(
@@ -289,7 +299,7 @@ function CheckRow({
       >
         {checked ? <Check size={11} strokeWidth={3} /> : null}
       </span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className={cn('min-w-0 flex-1', !large && 'truncate')}>{label}</span>
       {count !== undefined ? <span className="text-[11px] text-muted">{count}</span> : null}
     </button>
   )

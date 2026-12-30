@@ -21,6 +21,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { api } from '@/lib/api'
 import { formatClock } from '@/lib/format'
 import { cn } from '@/lib/cn'
+import { useFullscreen } from '@/hooks/useFullscreen'
 import { useVideoThumbnail } from '@/hooks/useVideoThumbnail'
 import type { VideoEmbedInfo } from '@/lib/videoEmbed'
 
@@ -62,6 +63,8 @@ type VimeoPlayer = {
   setCurrentTime(seconds: number): Promise<number>
   getCurrentTime(): Promise<number>
   getDuration(): Promise<number>
+  /** Trechos já baixados, em segundos: [início, fim]. */
+  getBuffered(): Promise<[number, number][]>
   setVolume(volume: number): Promise<number>
   setPlaybackRate(rate: number): Promise<number>
   getTextTracks(): Promise<VimeoTextTrack[]>
@@ -135,7 +138,10 @@ type CaptionTrack = { id: string; label: string }
 type Controls = {
   play(): void
   pause(): void
-  seek(seconds: number): void
+  /** `preview`: durante o arraste, mostra só o que já foi baixado, sem reiniciar o carregamento. */
+  seek(seconds: number, preview?: boolean): void
+  /** Soltou a barra: volta a tocar, se estava tocando antes do salto. */
+  release(): void
   setVolume(volume: number): void
   setMuted(muted: boolean): void
   setRate(rate: number): void
@@ -147,7 +153,10 @@ type Controls = {
 
 type PlayerState = {
   ready: boolean
+  /** O colaborador quer o vídeo tocando (continua true enquanto ele carrega). */
   playing: boolean
+  /** Buscando o trecho pedido ou sem dados suficientes para tocar. */
+  loading: boolean
   ended: boolean
   current: number
   duration: number
@@ -204,8 +213,12 @@ function sortLevels(levels: string[]) {
 }
 
 const DEFAULT_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
-const YT_PLAYING = 1
 const YT_ENDED = 0
+const YT_PLAYING = 1
+const YT_PAUSED = 2
+const YT_BUFFERING = 3
+/** Sem resposta do player depois disso, o indicador de carregamento sai da tela. */
+const LOADING_TIMEOUT_MS = 8000
 /** Faixas (em px) recortadas acima e abaixo do vídeo: título e marca do player ficam nelas. */
 const CROP = 72
 
@@ -259,11 +272,15 @@ export function PlatformVideoPlayer({
   const seekLockRef = useRef<{ time: number; until: number } | null>(null)
   const scrubbingRef = useRef(false)
   const lastSeekAtRef = useRef(0)
+  /** Último ponto pedido por completo: soltar o clique no mesmo lugar não busca de novo. */
+  const lastFullSeekRef = useRef(-1)
+  const scrubTimerRef = useRef<number | undefined>(undefined)
+  const loadingRef = useRef(false)
   const shownTimeRef = useRef<(seconds: number) => number>((seconds) => seconds)
   shownTimeRef.current = (seconds: number) => {
     const lock = seekLockRef.current
     if (!lock) return seconds
-    if (performance.now() > lock.until || Math.abs(seconds - lock.time) < 1.25) {
+    if ((performance.now() > lock.until && !loadingRef.current) || Math.abs(seconds - lock.time) < 1.25) {
       seekLockRef.current = null
       return seconds
     }
@@ -278,6 +295,7 @@ export function PlatformVideoPlayer({
   const [state, setState] = useState<PlayerState>({
     ready: false,
     playing: false,
+    loading: false,
     ended: false,
     current: 0,
     duration: 0,
@@ -304,7 +322,11 @@ export function PlatformVideoPlayer({
   // A legenda pode ligar sozinha (preferência da conta do YouTube); só respeitamos isso
   // enquanto o colaborador não escolher pelo nosso menu.
   const captionsChosenRef = useRef(false)
-  const [fullscreen, setFullscreen] = useState(false)
+  const { active: fullscreen, fallback: fullscreenFallback, toggle: toggleFullscreen } = useFullscreen(frameRef, { landscape: true })
+  // No toque não existe "passar o mouse": um toque no vídeo mostra os controles por alguns segundos.
+  const [touch, setTouch] = useState(false)
+  const [touchControls, setTouchControls] = useState(false)
+  const touchTimerRef = useRef<number | undefined>(undefined)
   const [started, setStarted] = useState(false)
   const thumbnail = useVideoThumbnail(info)
   const [hdPosterFailed, setHdPosterFailed] = useState(false)
@@ -347,7 +369,16 @@ export function PlatformVideoPlayer({
     host.appendChild(mount)
 
     const update = (patch: Partial<PlayerState>) => {
-      if (!life.disposed) setState((current) => ({ ...current, ...patch }))
+      if (life.disposed) return
+      if (patch.loading !== undefined) loadingRef.current = patch.loading
+      setState((current) => {
+        const changed = (Object.keys(patch) as (keyof PlayerState)[]).some((key) => {
+          const next = patch[key]
+          const previous = current[key]
+          return Array.isArray(next) ? JSON.stringify(next) !== JSON.stringify(previous) : next !== previous
+        })
+        return changed ? { ...current, ...patch } : current
+      })
     }
 
     if (info.provider === 'youtube') {
@@ -357,6 +388,18 @@ export function PlatformVideoPlayer({
           const desired = { rate: 1, volume: 100, muted: false, track: null as string | null }
           let reapply = false
           let resume = true
+          /** O que o colaborador pediu. O estado do player oscila (pausado/carregando) a cada salto. */
+          let wantsPlay = false
+          /** Pausado por nós durante um salto, para o trecho antigo não seguir rolando atrás. */
+          let held = false
+          /** Trecho pedido que ainda não apareceu na tela. */
+          let pending: { time: number; at: number } | null = null
+          let lastRaw = 0
+          let lastKick = 0
+          const waitFor = (time: number) => {
+            pending = { time, at: performance.now() }
+            update({ loading: true })
+          }
           const readTracks = () => {
             const active = player.getOption('captions', 'track') as { languageCode?: string } | undefined
             if (active?.languageCode && desired.track === null && !captionsChosenRef.current) {
@@ -375,11 +418,41 @@ export function PlatformVideoPlayer({
           const sample = () => {
             const current = player.getPlaybackQuality()
             const levels = sortLevels(player.getAvailableQualityLevels?.() ?? [])
-            const seconds = shownTimeRef.current(player.getCurrentTime() || 0)
+            const raw = player.getCurrentTime() || 0
+            const buffered = player.getVideoLoadedFraction() || 0
+            const playerState = player.getPlayerState()
+            if (pending) {
+              const now = performance.now()
+              const elapsed = now - pending.at
+              const duration = player.getDuration() || 0
+              if (elapsed > LOADING_TIMEOUT_MS && playerState !== YT_BUFFERING) {
+                if (!held) wantsPlay = playerState === YT_PLAYING
+                pending = null
+              } else if (wantsPlay && !held) {
+                // Só termina quando o vídeo volta a andar de verdade.
+                const advancing = playerState === YT_PLAYING && raw > lastRaw && raw - lastRaw < 3
+                if (elapsed > 200 && advancing) pending = null
+                else if (playerState === YT_PAUSED && elapsed > 700 && now - lastKick > 1000) {
+                  lastKick = now
+                  player.playVideo()
+                }
+              } else if (
+                elapsed > 300 &&
+                playerState !== YT_BUFFERING &&
+                buffered * duration >= Math.min(pending.time + 1, duration - 0.5)
+              ) {
+                pending = null
+              }
+            }
+            lastRaw = raw
+            const loading = pending !== null || (wantsPlay && playerState === YT_BUFFERING)
+            const seconds = shownTimeRef.current(raw)
             reportTimeRef.current(seconds)
             update({
+              playing: wantsPlay,
+              loading,
               current: seconds,
-              buffered: player.getVideoLoadedFraction() || 0,
+              buffered,
               streaming: current in QUALITY_LEVELS ? current : null,
               ...(levels.length ? { levels } : {}),
             })
@@ -407,12 +480,25 @@ export function PlatformVideoPlayer({
               onReady: () => {
                 const rates = player.getAvailablePlaybackRates()
                 update({ ready: true, duration: player.getDuration() || 0, rates: rates.length ? rates : DEFAULT_RATES })
+                if (life.disposed) return
+                // Também roda pausado: o carregamento continua e a barra precisa acompanhar.
+                timer = window.setInterval(sample, 250)
               },
               onApiChange: readTracks,
               onStateChange: (event) => {
-                window.clearInterval(timer)
                 const playing = event.data === YT_PLAYING
-                update({ playing, duration: player.getDuration() || 0, ...(playing ? { ended: false } : {}) })
+                if (playing && !reapply) {
+                  // Pausado, um salto pode fazer o player tocar sozinho: volta a pausar.
+                  if (held || (!wantsPlay && pending)) player.pauseVideo()
+                  else wantsPlay = true
+                }
+                if (event.data === YT_PAUSED && !pending && !held && !reapply) wantsPlay = false
+                if (event.data === YT_ENDED) {
+                  wantsPlay = false
+                  held = false
+                  pending = null
+                }
+                update({ duration: player.getDuration() || 0, ...(playing ? { ended: false } : {}) })
                 sample()
                 if (playing && reapply) {
                   // Depois de recarregar, o player volta ao padrão: reaplica as escolhas do colaborador.
@@ -432,7 +518,6 @@ export function PlatformVideoPlayer({
                   player.loadModule('captions')
                   readTracks()
                   for (const delay of [1500, 4000]) window.setTimeout(() => !life.disposed && readTracks(), delay)
-                  timer = window.setInterval(sample, 250)
                 }
                 if (event.data === YT_ENDED) {
                   update({ ended: true, playing: false })
@@ -442,12 +527,40 @@ export function PlatformVideoPlayer({
             },
           })
           controlsRef.current = {
-            play: () => player.playVideo(),
-            pause: () => player.pauseVideo(),
-            seek: (seconds) => {
-              player.seekTo(seconds, true)
+            play: () => {
+              wantsPlay = true
+              held = false
+              waitFor(pending?.time ?? (player.getCurrentTime() || 0))
+              update({ playing: true, ended: false })
+              player.playVideo()
+            },
+            pause: () => {
+              wantsPlay = false
+              held = false
+              pending = null
+              update({ playing: false, loading: false })
+              player.pauseVideo()
+            },
+            seek: (seconds, preview = false) => {
+              waitFor(seconds)
+              update({ ended: false })
+              // Para o trecho antigo antes de buscar o novo.
+              held = wantsPlay
+              player.pauseVideo()
+              player.seekTo(seconds, !preview)
               // Pausado, o quadro só troca se o player receber um pause logo depois do seek.
-              if (player.getPlayerState() !== YT_PLAYING) player.pauseVideo()
+              // Vale a intenção do colaborador: carregando, o player também não está "tocando".
+              if (!wantsPlay || scrubbingRef.current) player.pauseVideo()
+              else {
+                held = false
+                player.playVideo()
+              }
+            },
+            release: () => {
+              if (!held || !wantsPlay) return
+              held = false
+              waitFor(pending?.time ?? (player.getCurrentTime() || 0))
+              player.playVideo()
             },
             setVolume: (value) => {
               desired.volume = value
@@ -477,8 +590,9 @@ export function PlatformVideoPlayer({
               }
               const level = qualityRef.current
               const start = player.getCurrentTime() || 0
-              resume = player.getPlayerState() === YT_PLAYING
+              resume = wantsPlay
               reapply = true
+              waitFor(start)
               if (level !== 'auto') player.setPlaybackQuality?.(level)
               player.loadVideoById({
                 videoId: info.id,
@@ -511,43 +625,187 @@ export function PlatformVideoPlayer({
             .catch(() => undefined)
           let nudging = false
           let seekSerial = 0
+          let seeking = false
+          let stalled = false
+          /** O que o colaborador pediu, mesmo com o player pausado por nós durante um salto. */
+          let playing = false
+          /** Pausado por nós durante um salto, para o trecho antigo não seguir rolando atrás. */
+          let held = false
+          /** O salto terminou, mas o vídeo ainda precisa voltar a andar. */
+          let arrived = false
+          let lastTick = 0
+          /** Avisos seguidos com o vídeo andando desde o último salto ou travamento. */
+          let movingTicks = 0
+          let target = 0
+          let seekAt = 0
+          /** Conclui o salto em andamento: chamado pela confirmação do Vimeo ou pela posição do vídeo. */
+          let land: (() => void) | null = null
+          let position = 0
+          let total = 0
+          const refreshLoading = () => update({ loading: seeking || stalled })
+          // O percentual do evento é o fim de qualquer trecho baixado, mesmo longe do ponto atual.
+          const refreshBuffered = () =>
+            void player
+              .getBuffered()
+              .then((ranges) => {
+                const range = ranges.find(([start, end]) => position >= start - 1 && position <= end + 1)
+                update({ buffered: range && total > 0 ? Math.min(1, range[1] / total) : 0 })
+              })
+              .catch(() => undefined)
+          /** Volta a tocar já no ponto novo, depois que ele carregou e a barra foi solta. */
+          const resumeHeld = () => {
+            if (!playing || !held || !arrived || scrubbingRef.current) return
+            const serial = seekSerial
+            void player
+              .play()
+              .then(() => {
+                if (serial === seekSerial) held = false
+              })
+              .catch(() => {
+                if (serial !== seekSerial || !playing) return
+                held = false
+                playing = false
+                seeking = false
+                refreshLoading()
+                update({ playing: false })
+              })
+          }
+          player.on('bufferstart', () => {
+            stalled = true
+            movingTicks = 0
+            refreshLoading()
+          })
+          player.on('bufferend', () => {
+            stalled = false
+            refreshLoading()
+          })
           player.on('play', () => {
-            if (!nudging) update({ playing: true, ended: false })
+            if (nudging || (seeking && !arrived)) return
+            held = false
+            playing = true
+            update({ playing: true, ended: false })
           })
           player.on('pause', () => {
-            if (!nudging) update({ playing: false })
+            if (nudging || held || seeking) return
+            playing = false
+            stalled = false
+            refreshLoading()
+            update({ playing: false })
           })
           player.on('ended', () => {
+            playing = false
+            held = false
+            seeking = false
+            stalled = false
+            refreshLoading()
             update({ playing: false, ended: true })
             onEndedRef.current?.()
           })
           player.on('timeupdate', (data) => {
-            const seconds = shownTimeRef.current(data.seconds ?? 0)
+            const raw = data.seconds ?? 0
+            // Vídeo andando não está carregando. Vale mais que os avisos do Vimeo (fim do salto e
+            // bufferend), que podem atrasar ou não chegar e deixariam o indicador preso na tela.
+            const moving = raw > lastTick && raw - lastTick < 3
+            movingTicks = moving ? movingTicks + 1 : 0
+            lastTick = raw
+            if (moving && (seeking || stalled)) {
+              const elapsed = (performance.now() - seekAt) / 1000
+              const onTarget = raw > target + 0.05 && raw < target + 1 + elapsed * 2
+              if (seeking && (arrived || onTarget)) {
+                seeking = false
+                seekLockRef.current = null
+              }
+              if (movingTicks >= 2) stalled = false
+              refreshLoading()
+            }
+            const seconds = shownTimeRef.current(raw)
+            position = seconds
+            total = data.duration ?? 0
+            if (Math.abs(raw - target) < 0.3) land?.()
             reportTimeRef.current(seconds)
-            update({ current: seconds, duration: data.duration ?? 0 })
+            update({ current: seconds, duration: total })
           })
-          player.on('progress', (data) => update({ buffered: data.percent ?? 0 }))
+          player.on('progress', (data) => {
+            total = data.duration || total
+            refreshBuffered()
+          })
           controlsRef.current = {
-            play: () => void player.play(),
-            pause: () => void player.pause(),
+            play: () => {
+              playing = true
+              if (seeking && !arrived) {
+                // Ainda buscando o ponto novo: toca quando chegar lá, não no trecho antigo.
+                held = true
+                update({ playing: true, ended: false })
+                return
+              }
+              void player.play().catch(() => {
+                playing = false
+                update({ playing: false })
+              })
+            },
+            pause: () => {
+              playing = false
+              held = false
+              stalled = false
+              if (arrived) seeking = false
+              refreshLoading()
+              update({ playing: false })
+              void player.pause()
+            },
+            release: resumeHeld,
             seek: (seconds) => {
               const serial = ++seekSerial
-              void player.setCurrentTime(seconds).then(() => {
+              seeking = true
+              arrived = false
+              target = seconds
+              seekAt = performance.now()
+              movingTicks = 0
+              position = seconds
+              refreshLoading()
+              update({ ended: false })
+              if (playing) {
+                held = true
+                void player.pause().catch(() => undefined)
+              }
+              const settle = () => {
+                if (serial !== seekSerial) return
+                seeking = false
+                refreshLoading()
+                refreshBuffered()
+              }
+              const landed = () => {
+                if (serial !== seekSerial || arrived) return
+                arrived = true
+                land = null
+                // Tocando, o indicador só sai quando o vídeo volta a andar (timeupdate).
+                if (!playing || scrubbingRef.current) settle()
+                else refreshBuffered()
+                resumeHeld()
                 window.setTimeout(async () => {
                   if (serial !== seekSerial) return
                   const paused = await player.getPaused().catch(() => false)
-                  if (!paused || serial !== seekSerial) return
+                  if (!paused || (playing && !scrubbingRef.current) || serial !== seekSerial) return
                   // Pausado, o Vimeo só troca o quadro depois de um play/pause.
                   nudging = true
                   await player.play().catch(() => undefined)
-                  if (serial !== seekSerial) {
+                  if (playing && !scrubbingRef.current && serial === seekSerial) {
+                    // Deu play ou soltou a barra enquanto o quadro era trocado: deixa tocando.
                     nudging = false
+                    held = false
+                    update({ playing: true, ended: false })
                     return
                   }
                   await player.pause().catch(() => undefined)
                   nudging = false
+                  stalled = false
+                  refreshLoading()
+                  resumeHeld()
                 }, 180)
-              })
+              }
+              land = landed
+              // Sem nenhum sinal do Vimeo, não deixa o vídeo pausado para sempre.
+              window.setTimeout(landed, LOADING_TIMEOUT_MS)
+              void player.setCurrentTime(seconds).catch(() => undefined).then(landed)
             },
             setVolume: (value) => void player.setVolume(value / 100),
             setMuted: (value) => void player.setVolume(value ? 0 : 1),
@@ -562,11 +820,10 @@ export function PlatformVideoPlayer({
               const qualityId = VIMEO_QUALITY[qualityRef.current] ?? 'auto'
               void (async () => {
                 const time = await player.getCurrentTime().catch(() => 0)
-                const paused = await player.getPaused().catch(() => true)
                 await player.setQuality(qualityId).catch(() => undefined)
                 // Reposiciona no mesmo instante para o novo arquivo começar a baixar agora.
                 await player.setCurrentTime(time).catch(() => undefined)
-                if (!paused) await player.play().catch(() => undefined)
+                if (playing && !held) await player.play().catch(() => undefined)
               })()
             },
             destroy: () => void player.destroy(),
@@ -578,6 +835,7 @@ export function PlatformVideoPlayer({
     return () => {
       life.disposed = true
       window.clearInterval(timer)
+      window.clearTimeout(scrubTimerRef.current)
       controlsRef.current?.destroy()
       controlsRef.current = null
       host.replaceChildren()
@@ -593,11 +851,23 @@ export function PlatformVideoPlayer({
     controlsRef.current?.reload()
   }, [quality])
 
-  useEffect(() => {
-    const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current)
-    document.addEventListener('fullscreenchange', onChange)
-    return () => document.removeEventListener('fullscreenchange', onChange)
-  }, [])
+  useEffect(() => () => window.clearTimeout(touchTimerRef.current), [])
+
+  const showTouchControls = () => {
+    window.clearTimeout(touchTimerRef.current)
+    setTouchControls(true)
+    touchTimerRef.current = window.setTimeout(() => setTouchControls(false), 3500)
+  }
+
+  const onSurfaceClick = () => {
+    if (!touch || !state.playing) {
+      toggle()
+      return
+    }
+    if (menu) setMenu(null)
+    else if (touchControls) setTouchControls(false)
+    else showTouchControls()
+  }
 
   const toggle = useCallback(() => {
     const controls = controlsRef.current
@@ -610,10 +880,13 @@ export function PlatformVideoPlayer({
     }
   }, [state.playing, state.ready])
 
-  const seekTo = (seconds: number) => {
+  const seekTo = (seconds: number, preview = false) => {
+    if (!state.ready) return
     const target = Math.min(Math.max(0, seconds), state.duration || seconds)
+    window.clearTimeout(scrubTimerRef.current)
     seekLockRef.current = { time: target, until: performance.now() + 1500 }
-    controlsRef.current?.seek(target)
+    lastFullSeekRef.current = preview ? -1 : target
+    controlsRef.current?.seek(target, preview)
     reportTimeRef.current(target)
     setState((current) => ({ ...current, current: target }))
   }
@@ -661,11 +934,6 @@ export function PlatformVideoPlayer({
     const next = state.rates[Math.min(state.rates.length - 1, Math.max(0, (index < 0 ? state.rates.indexOf(1) : index) + direction))]
     if (next !== undefined) chooseRate(next)
     setMenu(null)
-  }
-
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else void frameRef.current?.requestFullscreen()
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -750,10 +1018,12 @@ export function PlatformVideoPlayer({
       ref={frameRef}
       tabIndex={0}
       onKeyDown={onKeyDown}
+      onPointerDownCapture={(event) => setTouch(event.pointerType === 'touch')}
       aria-label={`Player de vídeo: ${title}`}
       className={cn(
-        'group/player relative aspect-video w-full overflow-hidden bg-black select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
+        'soaco-player group/player relative aspect-video w-full overflow-hidden bg-black select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
         fullscreen && 'aspect-auto h-full',
+        fullscreenFallback && 'soaco-fullscreen-fallback',
         className,
       )}
     >
@@ -821,8 +1091,8 @@ export function PlatformVideoPlayer({
       <button
         type="button"
         aria-label={state.playing ? 'Pausar' : 'Reproduzir'}
-        onClick={toggle}
-        onDoubleClick={toggleFullscreen}
+        onClick={onSurfaceClick}
+        onDoubleClick={touch ? undefined : toggleFullscreen}
         onContextMenu={(event) => event.preventDefault()}
         className="absolute inset-0 z-10 cursor-pointer bg-transparent"
       />
@@ -859,14 +1129,51 @@ export function PlatformVideoPlayer({
             // Na pausa o player mostra "Mais vídeos" na parte de baixo: fica coberto.
             <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black via-black/95 to-transparent" />
           ) : null}
-          <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-accent text-accent-ink shadow-xl ring-4 ring-accent/30 transition-transform group-hover/player:scale-105">
-            <Play size={30} fill="currentColor" className="ml-1" />
-          </span>
+          {state.loading ? (
+            <LoadingBadge />
+          ) : (
+            <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-accent text-accent-ink shadow-xl ring-4 ring-accent/30 transition-transform group-hover/player:scale-105">
+              <Play size={30} fill="currentColor" className="ml-1" />
+            </span>
+          )}
           {!started ? (
             <span className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/80 to-transparent px-5 pt-4 pb-10 font-display text-sm font-semibold text-white">
               {title}
             </span>
           ) : null}
+        </div>
+      ) : state.loading ? (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
+          {/* Carregando, o player também pode mostrar "Mais vídeos" na parte de baixo. */}
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black via-black/95 to-transparent" />
+          <LoadingBadge />
+        </div>
+      ) : touch && touchControls && !menu ? (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-8 bg-black/35 text-white" onPointerDown={showTouchControls}>
+          <button
+            type="button"
+            aria-label="Voltar 10 segundos"
+            onClick={() => seekTo(state.current - 10)}
+            className="soaco-press pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/50"
+          >
+            <RotateCcw size={22} />
+          </button>
+          <button
+            type="button"
+            aria-label="Pausar"
+            onClick={toggle}
+            className="soaco-press pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-accent text-accent-ink"
+          >
+            <Pause size={28} fill="currentColor" />
+          </button>
+          <button
+            type="button"
+            aria-label="Avançar 10 segundos"
+            onClick={() => seekTo(state.current + 10)}
+            className="soaco-press pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/50"
+          >
+            <RotateCw size={22} />
+          </button>
         </div>
       ) : null}
 
@@ -874,7 +1181,7 @@ export function PlatformVideoPlayer({
         <div
           role="menu"
           aria-label="Configurações do vídeo"
-          className="absolute right-3 bottom-16 z-40 w-72 overflow-hidden rounded-xl border border-white/10 bg-black/90 py-1.5 text-sm text-white shadow-2xl backdrop-blur-md"
+          className="absolute right-3 bottom-16 z-40 max-h-[calc(100%-4.75rem)] w-72 overflow-y-auto overscroll-contain rounded-xl max-sm:bottom-2 max-sm:max-h-[calc(100%-1rem)] max-sm:max-w-[calc(100%-1.5rem)] border border-white/10 bg-black/90 py-1.5 text-sm text-white shadow-2xl backdrop-blur-md"
         >
           {menu === 'main' ? (
             <>
@@ -904,7 +1211,7 @@ export function PlatformVideoPlayer({
                 <ChevronLeft size={16} />
                 {menu === 'speed' ? 'Velocidade da reprodução' : menu === 'captions' ? 'Legendas' : 'Qualidade'}
               </button>
-              <div className="max-h-56 overflow-y-auto py-1">
+              <div className="py-1 sm:max-h-56 sm:overflow-y-auto">
                 {menu === 'speed'
                   ? state.rates.map((value) => (
                       <OptionRow key={value} label={rateLabel(value)} selected={value === rate} onClick={() => chooseRate(value)} />
@@ -945,9 +1252,17 @@ export function PlatformVideoPlayer({
       ) : null}
 
       <div
+        onPointerDownCapture={touch || touchControls ? showTouchControls : undefined}
         className={cn(
-          'absolute inset-x-0 bottom-0 z-30 flex flex-col gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pt-8 pb-3 text-white transition-opacity duration-200',
-          state.playing && !menu ? 'opacity-0 group-hover/player:opacity-100 group-focus-within/player:opacity-100' : 'opacity-100',
+          'absolute inset-x-0 bottom-0 z-30 flex flex-col gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pt-8 pb-3 text-white transition-opacity duration-200 max-sm:gap-1',
+          !state.playing || state.loading || menu
+            ? 'opacity-100'
+            : touch
+              ? touchControls
+                ? 'opacity-100'
+                : 'pointer-events-none opacity-0'
+              : 'opacity-0 group-hover/player:opacity-100 group-focus-within/player:opacity-100',
+          fullscreenFallback && 'pb-[calc(0.75rem+env(safe-area-inset-bottom))]',
           !state.ready && 'pointer-events-none opacity-0',
         )}
       >
@@ -981,34 +1296,49 @@ export function PlatformVideoPlayer({
             const now = performance.now()
             if (now - lastSeekAtRef.current < 120) {
               seekLockRef.current = { time: point.time, until: now + 1500 }
+              lastFullSeekRef.current = -1
               setState((current) => ({ ...current, current: point.time }))
-              return
+            } else {
+              lastSeekAtRef.current = now
+              seekTo(point.time, true)
             }
-            lastSeekAtRef.current = now
-            seekTo(point.time)
+            // Parou de arrastar sem soltar: já começa a baixar aquele trecho.
+            window.clearTimeout(scrubTimerRef.current)
+            scrubTimerRef.current = window.setTimeout(() => seekTo(point.time), 250)
           }}
           onPointerUp={(event: PointerEvent<HTMLDivElement>) => {
             if (!scrubbingRef.current) return
             scrubbingRef.current = false
             const point = timeAt(event)
-            if (point) seekTo(point.time)
+            // Num clique simples o ponto já foi pedido ao apertar: repetir reiniciaria o carregamento.
+            if (point && Math.abs(point.time - lastFullSeekRef.current) > 0.05) seekTo(point.time)
+            controlsRef.current?.release()
             setHover(null)
           }}
           onPointerCancel={() => {
             scrubbingRef.current = false
+            controlsRef.current?.release()
             setHover(null)
           }}
           onPointerLeave={() => {
             if (!scrubbingRef.current) setHover(null)
           }}
-          className="group/bar relative flex h-4 cursor-pointer items-center"
+          className="group/bar relative flex h-4 cursor-pointer touch-none items-center max-sm:h-7"
         >
           <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-all group-hover/bar:h-1.5">
-            <div className="absolute inset-y-0 left-0 bg-white/35" style={{ width: `${state.buffered * 100}%` }} />
+            <div
+              className="absolute inset-y-0 left-0 bg-white/35 transition-[width] duration-200 ease-linear"
+              style={{ width: `${state.buffered * 100}%` }}
+            />
+            {state.loading ? (
+              <div className="absolute inset-y-0 right-0 overflow-hidden" style={{ left: `${percent}%` }}>
+                <div className="soaco-video-loading h-full w-full" />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${percent}%` }} />
           </div>
           <span
-            className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 scale-0 rounded-full bg-accent shadow transition-transform group-hover/bar:scale-100"
+            className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 scale-0 rounded-full bg-accent shadow transition-transform group-hover/bar:scale-100 [@media(hover:none)]:scale-100"
             style={{ left: `${percent}%` }}
           />
           {hover
@@ -1037,15 +1367,15 @@ export function PlatformVideoPlayer({
             : null}
         </div>
 
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between max-sm:[&_button]:-m-2.5 max-sm:[&_button]:p-2.5">
+          <div className="flex items-center gap-3 max-sm:gap-5">
             <button type="button" onClick={toggle} aria-label={state.playing ? 'Pausar (k)' : 'Reproduzir (k)'} title={state.playing ? 'Pausar (k)' : 'Reproduzir (k)'} className="transition-colors hover:text-white">
               {state.playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
             </button>
-            <button type="button" title="Voltar 10 segundos (j)" aria-label="Voltar 10 segundos" onClick={() => seekTo(state.current - 10)} className="text-white/80 transition-colors hover:text-white">
+            <button type="button" title="Voltar 10 segundos (j)" aria-label="Voltar 10 segundos" onClick={() => seekTo(state.current - 10)} className="text-white/80 transition-colors hover:text-white max-sm:hidden">
               <RotateCcw size={18} />
             </button>
-            <button type="button" title="Avançar 10 segundos (l)" aria-label="Avançar 10 segundos" onClick={() => seekTo(state.current + 10)} className="text-white/80 transition-colors hover:text-white">
+            <button type="button" title="Avançar 10 segundos (l)" aria-label="Avançar 10 segundos" onClick={() => seekTo(state.current + 10)} className="text-white/80 transition-colors hover:text-white max-sm:hidden">
               <RotateCw size={18} />
             </button>
             <div className="group/volume flex items-center gap-2">
@@ -1068,7 +1398,7 @@ export function PlatformVideoPlayer({
               <span className="font-semibold text-white">{formatClock(state.current)}</span> / {formatClock(state.duration)}
             </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 max-sm:gap-5">
             {state.tracks.length > 0 ? (
               <button
                 type="button"
@@ -1102,6 +1432,18 @@ export function PlatformVideoPlayer({
         </div>
       </div>
     </div>
+  )
+}
+
+function LoadingBadge() {
+  return (
+    <span
+      role="status"
+      aria-label="Carregando o vídeo"
+      className="relative flex h-16 w-16 items-center justify-center rounded-full bg-black/80 shadow-xl"
+    >
+      <Spinner className="h-9 w-9 border-[3px] border-white/25" />
+    </span>
   )
 }
 

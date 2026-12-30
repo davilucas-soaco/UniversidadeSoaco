@@ -182,18 +182,18 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col pb-12">
-      <div className="mb-8">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col pb-4 sm:pb-12">
+      <div className="mb-5 sm:mb-8">
         <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">Governança</p>
-        <h1 className="mt-1 font-display text-[32px] leading-10 font-bold tracking-tight text-ink">Configurações</h1>
+        <h1 className="mt-1 font-display text-2xl leading-8 font-bold sm:text-[32px] sm:leading-10 tracking-tight text-ink">Configurações</h1>
         <p className="mt-1 text-sm text-muted">Cadastros usados nos cursos, nas provas e no envio de avisos.</p>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav
           data-tour="settings-nav"
           aria-label="Seções das configurações"
-          className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-elevated p-1.5 shadow-card [scrollbar-width:none] lg:sticky lg:top-24 lg:flex-col lg:overflow-visible [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 gap-1 overflow-x-auto rounded-2xl max-sm:grid max-sm:grid-cols-5 max-sm:gap-0.5 border border-line bg-elevated p-1.5 shadow-card [scrollbar-width:none] lg:sticky lg:top-24 lg:flex-col lg:overflow-visible [&::-webkit-scrollbar]:hidden"
         >
           {sections.map((item) => {
             const active = item.value === section
@@ -205,14 +205,14 @@ export function SettingsPage() {
                 aria-current={active ? 'page' : undefined}
                 onClick={() => selectSection(item.value)}
                 className={cn(
-                  'soaco-press flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left font-display text-sm whitespace-nowrap transition-colors',
+                  'soaco-press flex shrink-0 items-center gap-2 rounded-xl px-3 py-3 text-left font-display text-sm whitespace-nowrap max-sm:min-w-0 max-sm:flex-col max-sm:gap-1.5 max-sm:px-0 max-sm:py-2.5 max-sm:text-center max-sm:text-[11px] lg:gap-3 lg:py-2.5 max-[350px]:text-[10px] transition-colors',
                   active ? 'bg-accent/12 font-semibold text-accent' : 'text-muted hover:bg-fill hover:text-ink',
                 )}
               >
                 <item.Icon size={17} className="shrink-0" />
                 <span className="flex-1">{item.label}</span>
                 {typeof count === 'number' ? (
-                  <span className={cn('text-xs tabular-nums', active ? 'text-accent/80' : 'text-muted')}>{count}</span>
+                  <span className={cn('text-xs tabular-nums max-sm:hidden', active ? 'text-accent/80' : 'text-muted')}>{count}</span>
                 ) : null}
               </button>
             )

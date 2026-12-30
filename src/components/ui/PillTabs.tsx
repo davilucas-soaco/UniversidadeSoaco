@@ -23,7 +23,7 @@ export function PillTabs<T extends string>({
   return (
     <div
       role="tablist"
-      className={cn('inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-surface p-1', className)}
+      className={cn('inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-surface p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)}
     >
       {options.map((option) => {
         const active = value === option.value
@@ -35,8 +35,8 @@ export function PillTabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'soaco-press shrink-0 rounded-lg font-display font-semibold tracking-[0.02em] whitespace-nowrap',
-              size === 'sm' ? 'px-3 py-1 text-xs' : 'px-4 py-1.5 text-sm',
+              'soaco-press shrink-0 rounded-lg max-sm:grow font-display font-semibold tracking-[0.02em] whitespace-nowrap',
+              size === 'sm' ? 'px-3 py-2.5 text-xs sm:py-1' : 'px-4 py-2.5 text-sm sm:py-1.5',
               active ? 'bg-elevated text-accent shadow-sm' : 'text-muted hover:text-ink',
             )}
           >

@@ -35,7 +35,8 @@ export function Dropdown({ trigger, children, align = 'right', width = 'w-80' }:
   const origin = align === 'right' ? 'top right' : 'top left'
 
   return (
-    <div className="relative" ref={ref}>
+    // No celular o painel se ancora no cabeçalho e ocupa a largura da tela, em vez do botão.
+    <div className="sm:relative" ref={ref}>
       {trigger({ open, toggle: () => setOpen((value) => !value) })}
       {visible ? (
         <div
@@ -44,6 +45,7 @@ export function Dropdown({ trigger, children, align = 'right', width = 'w-80' }:
             leaving && 'is-leaving',
             width,
             align === 'right' ? 'right-0' : 'left-0',
+            'max-sm:inset-x-3 max-sm:w-auto',
           )}
           style={{ '--soaco-popover-origin': origin } as CSSProperties}
           onClick={() => setOpen(false)}
@@ -69,7 +71,7 @@ export function DropdownItem({
       type="button"
       onClick={onClick}
       className={cn(
-        'soaco-press flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-fill',
+        'soaco-press flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm hover:bg-fill sm:py-2.5',
         danger ? 'text-red-400' : 'text-ink',
       )}
     >

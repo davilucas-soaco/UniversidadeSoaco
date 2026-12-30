@@ -19,7 +19,7 @@ export function HeroBanner() {
   return (
     <section
       id="tour-welcome"
-      className="relative mb-8 w-full overflow-hidden rounded-2xl border border-line bg-elevated p-6 text-ink shadow-card sm:p-8"
+      className="relative mb-5 w-full overflow-hidden rounded-2xl border border-line bg-elevated p-5 text-ink sm:mb-8 shadow-card sm:p-8"
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <svg
@@ -42,23 +42,23 @@ export function HeroBanner() {
         <div className="absolute right-10 bottom-0 h-64 w-64 rounded-full bg-accent-strong/20 blur-3xl" />
       </div>
 
-      <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-stretch lg:justify-between lg:gap-8">
-        <div className="flex min-w-0 flex-col lg:max-w-lg lg:flex-1">
-          <div className="hidden lg:block lg:flex-1" aria-hidden />
+      <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-stretch sm:justify-between lg:gap-8">
+        <div className="flex min-w-0 flex-col sm:flex-1 lg:max-w-lg">
+          <div className="hidden sm:block sm:flex-1" aria-hidden />
           <div className="flex flex-col">
-            <h1 className="mb-3 font-display text-[32px] leading-[1.08] font-bold tracking-[-0.025em] text-ink sm:text-[42px]">
+            <h1 className="mb-2 font-display text-[26px] leading-[1.12] sm:mb-3 sm:leading-[1.08] font-bold tracking-[-0.025em] text-ink sm:text-[34px] lg:text-[42px]">
               Olá, {firstName}. {getGreeting()}!
             </h1>
-            <p className="text-base leading-relaxed text-muted sm:text-lg">
+            <p className="text-sm leading-relaxed text-muted sm:text-base lg:text-lg">
               Você está na <strong className="font-semibold text-accent">Universidade Só Aço</strong>. Continue
               evoluindo junto com a gente.
             </p>
           </div>
-          <div className="mt-6 flex flex-wrap items-center gap-4 lg:mt-0 lg:flex-1 lg:items-end">
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 max-sm:w-[56%] max-sm:flex-col max-sm:items-stretch sm:mt-6 sm:flex-1 sm:items-end sm:gap-3 lg:mt-0 lg:gap-4">
             <button
               type="button"
               onClick={() => navigate('/conteudos')}
-              className="soaco-press group flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-6 py-3 font-display text-sm font-semibold text-accent-ink shadow-lg shadow-accent/25 hover:bg-accent-strong hover:shadow-xl"
+              className="soaco-press group flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 whitespace-nowrap sm:px-6 font-display text-sm font-semibold text-accent-ink shadow-lg shadow-accent/25 hover:bg-accent-strong hover:shadow-xl"
             >
               <Play size={18} fill="currentColor" className="transition-transform group-hover:scale-110" />
               <span>Começar estudos</span>
@@ -66,7 +66,7 @@ export function HeroBanner() {
             <button
               type="button"
               onClick={start}
-              className="soaco-press flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-fill px-4 py-3 font-display text-sm font-semibold text-ink hover:border-accent/40 hover:bg-elevated"
+              className="soaco-press flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-fill px-4 py-3 font-display text-sm font-semibold text-ink hover:border-accent/40 hover:bg-elevated"
             >
               <Compass size={18} className="text-accent" />
               <span>Tour guiado</span>

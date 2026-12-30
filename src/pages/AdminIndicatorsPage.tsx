@@ -15,10 +15,10 @@ import { formatDate } from '@/lib/format'
 const NO_SECTOR = '(Sem setor)'
 
 const selectClass =
-  'w-full cursor-pointer appearance-none rounded-xl border border-line bg-fill py-2 pr-9 pl-3 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
+  'w-full cursor-pointer appearance-none truncate rounded-xl border border-line bg-fill py-2.5 pr-8 pl-3 sm:py-2 sm:pr-9 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
 
 const dateClass =
-  'w-full rounded-xl border border-line bg-fill px-3 py-2 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
+  'min-h-11 w-full min-w-0 rounded-xl border border-line bg-fill px-3 py-2 sm:min-h-0 font-display text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent/40 focus:outline-none'
 
 const filterLabelClass = 'font-display text-[11px] font-semibold tracking-wider text-muted uppercase'
 
@@ -154,7 +154,7 @@ export function AdminIndicatorsPage() {
   const [loading, setLoading] = useState(true)
   const [openCard, setOpenCard] = useState<IndicatorCardKey | null>(null)
   const [openEngagedId, setOpenEngagedId] = useState<string | null>(null)
-  const [filtersOpen, setFiltersOpen] = useState(true)
+  const [filtersOpen, setFiltersOpen] = useState(() => window.matchMedia('(min-width: 640px)').matches)
 
   const load = useCallback(async () => {
     if (!filters.inicio || !filters.fim || filters.inicio > filters.fim) {
@@ -290,10 +290,10 @@ export function AdminIndicatorsPage() {
     : []
 
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col pb-10">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col pb-4 sm:pb-10">
       <div className="mb-5">
         <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">Governança</p>
-        <h1 className="mt-1 font-display text-[28px] leading-9 font-bold tracking-tight text-ink">Indicadores</h1>
+        <h1 className="mt-1 font-display text-2xl leading-8 font-bold sm:text-[28px] sm:leading-9 tracking-tight text-ink">Indicadores</h1>
         <p className="mt-1 text-sm text-muted">Conclusão, avaliações e certificados da equipe.</p>
       </div>
 
@@ -325,6 +325,7 @@ export function AdminIndicatorsPage() {
                 <Button
                   variant="secondary"
                   size="sm"
+                  className="max-sm:h-11"
                   aria-expanded={filtersOpen}
                   aria-controls="indicators-filter-fields"
                   onClick={() => setFiltersOpen((open) => !open)}
@@ -341,7 +342,7 @@ export function AdminIndicatorsPage() {
             </div>
             <div
               id="indicators-filter-fields"
-              className={cn('grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6', filtersOpen ? 'grid' : 'hidden')}
+              className={cn('grid-cols-2 gap-3 xl:grid-cols-6', filtersOpen ? 'grid' : 'hidden')}
             >
               <FilterDate
                 label="Início"
@@ -418,7 +419,7 @@ export function AdminIndicatorsPage() {
             </Card>
           ) : (
             <>
-              <div data-tour="indicators-kpis" className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div data-tour="indicators-kpis" className="mb-4 grid grid-cols-2 gap-3 max-sm:[&>:last-child]:col-span-2 sm:grid-cols-3">
                 {cards.map((item) => (
                   <button
                     key={item.key}

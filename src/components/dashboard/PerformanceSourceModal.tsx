@@ -41,6 +41,7 @@ export function PerformanceSourceModal({
       {
         key: 'reason',
         header: 'Motivo',
+        mobile: showUser ? undefined : 'title',
         filterValues: (row) => [row.reason],
         render: (row) => row.reason,
       },

@@ -133,14 +133,14 @@ export function AudiencePicker({
                 {selectedGroups.map((group) => (
                   <span
                     key={group.id}
-                    className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 py-0.5 pr-1 pl-2.5 text-xs font-medium text-accent"
+                    className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 py-0.5 pr-1 pl-2.5 text-xs max-sm:max-w-full max-sm:py-1 font-medium text-accent"
                   >
                     {group.name}
                     <button
                       type="button"
                       aria-label={`Remover ${group.name}`}
                       onClick={() => toggleGroup(group.id)}
-                      className="rounded-full p-0.5 hover:bg-accent/20"
+                      className="shrink-0 rounded-full p-0.5 hover:bg-accent/20 max-sm:p-2"
                     >
                       <X size={12} />
                     </button>
@@ -150,7 +150,7 @@ export function AudiencePicker({
                   <button
                     type="button"
                     onClick={() => setGroups([])}
-                    className="px-1 text-[11px] font-medium text-muted hover:text-ink"
+                    className="px-1 text-[11px] font-medium text-muted hover:text-ink max-sm:p-2.5"
                   >
                     Limpar
                   </button>
@@ -276,7 +276,7 @@ export function AudiencePicker({
             {selectedUsers.map((user) => (
               <span
                 key={user.id}
-                className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 py-0.5 pr-1 pl-2.5 text-xs font-medium text-accent"
+                className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 py-0.5 pr-1 pl-2.5 text-xs max-sm:max-w-full max-sm:py-1 font-medium text-accent"
               >
                 {user.name}
                 <button
@@ -286,7 +286,7 @@ export function AudiencePicker({
                     event.stopPropagation()
                     removeUser(user.id)
                   }}
-                  className="rounded-full p-0.5 hover:bg-accent/20"
+                  className="shrink-0 rounded-full p-0.5 hover:bg-accent/20 max-sm:p-2"
                 >
                   <X size={12} />
                 </button>

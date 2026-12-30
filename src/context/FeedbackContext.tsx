@@ -55,8 +55,11 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       </Modal>
 
       {toast ? (
-        <div className="pointer-events-none fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 px-4">
-          <div className="soaco-toast pointer-events-auto rounded-full border border-line bg-[var(--soaco-popover-glass)] px-5 py-3 text-sm font-medium text-ink shadow-float backdrop-blur-xl">
+        <div
+          role="status"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--soaco-nav-h)+1rem)] z-[90] flex justify-center px-4 lg:bottom-6"
+        >
+          <div className="soaco-toast pointer-events-auto rounded-2xl text-center sm:rounded-full border border-line bg-[var(--soaco-popover-glass)] px-5 py-3 text-sm font-medium text-ink shadow-float backdrop-blur-xl">
             {toast.message}
           </div>
         </div>

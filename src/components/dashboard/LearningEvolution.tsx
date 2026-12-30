@@ -33,7 +33,7 @@ function ChartTooltip({
           {entry.dataKey === 'average' ? 'Equipe' : 'Você'}: {entry.value} pts
         </p>
       ))}
-      <p className="mt-1 text-[11px] text-muted">Clique na bolinha para ver a origem</p>
+      <p className="mt-1 text-[11px] text-muted">Selecione o ponto para ver a origem</p>
     </div>
   )
 }
@@ -64,7 +64,7 @@ function ScoreDot({
         onSelect(payload)
       }}
     >
-      <circle cx={cx} cy={cy} r={12} fill="transparent" />
+      <circle cx={cx} cy={cy} r={18} fill="transparent" />
       <circle cx={cx} cy={cy} r={radius} fill={fill} stroke={stroke} strokeWidth={2.5} />
     </g>
   )
@@ -83,20 +83,20 @@ export function LearningEvolution() {
   const dotFill = isDark ? '#1a1d24' : '#ffffff'
 
   return (
-    <section id="tour-performance" className="flex flex-col rounded-2xl border border-line bg-elevated p-6 shadow-md sm:p-8">
-      <div className="flex flex-col justify-between gap-3 border-b border-line/80 pb-6 sm:flex-row sm:items-center">
+    <section id="tour-performance" className="flex flex-col rounded-2xl border border-line bg-elevated p-4 shadow-md sm:p-8">
+      <div className="flex flex-col justify-between gap-3 border-b border-line/80 pb-4 sm:pb-6 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-display text-xl leading-7 font-semibold tracking-tight text-ink">
             Evolução do aprendizado
           </h2>
           <p className="text-xs text-muted">
-            Pontos por período · {total} pts · Clique na bolinha para ver a origem
+            Pontos por período · {total} pts · Selecione um ponto para ver a origem
           </p>
         </div>
         <PillTabs value={period} options={options} onChange={setPeriod} />
       </div>
 
-      <div className="relative mt-6 flex h-60 w-full flex-col justify-end overflow-hidden rounded-xl border border-line bg-surface/90 p-4">
+      <div className="relative mt-4 flex h-60 w-full flex-col justify-end overflow-hidden rounded-xl border border-line bg-surface/90 p-2.5 sm:mt-6 sm:p-4">
         <div className="absolute top-3 right-4 z-10 flex items-center gap-4 text-xs text-muted">
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-full" style={{ background: you }} />

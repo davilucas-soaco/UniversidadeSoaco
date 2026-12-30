@@ -256,7 +256,13 @@ function LessonView({ course: initialCourse }: { course: Course }) {
           Simulação da visão do aluno. Comentários e avaliações ficam só para consulta.
         </p>
       ) : null}
-      <div className="mb-4 flex flex-col justify-between gap-3 md:flex-row md:items-center">
+      <p className="mb-3 text-xs text-muted sm:hidden">
+        <span className="font-semibold text-ink">{course.title}</span>
+        {' · '}
+        {staged ? `Etapa ${stageLabel} de ${modules.length}` : `Módulo ${currentModuleIndex + 1}`}
+        {course.mandatory ? ' · Obrigatório' : ''}
+      </p>
+      <div className="mb-4 hidden flex-col justify-between gap-3 sm:flex md:flex-row md:items-center">
         <nav data-tour="lesson-breadcrumb" className="flex flex-wrap items-center gap-2 font-display text-xs text-muted" aria-label="Navegação">
           <Link to="/conteudos" className="flex items-center gap-1 text-ink/80 transition-colors hover:text-accent">
             <GraduationCap size={16} className="text-accent" />
@@ -275,9 +281,10 @@ function LessonView({ course: initialCourse }: { course: Course }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="flex flex-col gap-6 lg:col-span-8">
-          <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-elevated shadow-card">
+      {/* No celular a ordem é conteúdo, etapas e abas: a lista de etapas não fica no fim da página. */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
+        <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
+          <div className="-mx-4 flex min-w-0 flex-col overflow-hidden border-y border-line bg-elevated shadow-card sm:mx-0 sm:rounded-xl sm:border-x">
             <div data-tour="lesson-media">
               <MediaHub
                 key={staged ? currentLesson.id : undefined}
@@ -301,10 +308,10 @@ function LessonView({ course: initialCourse }: { course: Course }) {
               />
             </div>
 
-            <div className="flex flex-col gap-4 border-t border-line bg-surface p-6">
+            <div className="flex flex-col gap-4 border-t border-line bg-surface p-4 sm:p-6">
               <div data-tour="lesson-info" className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
                 <div className="flex flex-col gap-1.5">
-                  <h1 className="font-display text-2xl leading-snug font-bold tracking-tight text-ink lg:text-[28px]">
+                  <h1 className="font-display text-xl leading-snug sm:text-2xl font-bold tracking-tight text-ink lg:text-[28px]">
                     {currentLesson.title}
                   </h1>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
@@ -324,7 +331,7 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                     disabled={completing}
                     title={currentLesson.done ? 'Clique para desfazer a conclusão' : undefined}
                     className={cn(
-                      'flex items-center gap-2 self-start rounded-xl px-4 py-3 text-sm font-medium transition-colors disabled:opacity-60 xl:self-center',
+                      'flex items-center justify-center gap-2 self-stretch rounded-xl px-4 py-3.5 text-sm font-medium sm:self-start sm:py-3 transition-colors disabled:opacity-60 xl:self-center',
                       currentLesson.done
                         ? 'border border-line bg-fill text-ink'
                         : 'bg-accent text-accent-ink hover:bg-accent-strong',
@@ -348,7 +355,7 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                     <button
                       type="button"
                       onClick={() => showToast('Download do material iniciado.')}
-                      className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-ink transition-colors hover:bg-fill"
+                      className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-ink transition-colors hover:bg-fill max-sm:h-11"
                     >
                       <Download size={16} className="text-muted" /> Material (PDF)
                     </button>
@@ -363,7 +370,7 @@ function LessonView({ course: initialCourse }: { course: Course }) {
                         showToast('Não foi possível copiar o link.')
                       }
                     }}
-                    className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-ink transition-colors hover:bg-fill"
+                    className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-ink transition-colors hover:bg-fill max-sm:h-11"
                   >
                     <Share2 size={16} className="text-muted" /> Compartilhar
                   </button>
@@ -376,7 +383,7 @@ function LessonView({ course: initialCourse }: { course: Course }) {
             </div>
           </div>
 
-          <div data-tour="lesson-workspace">
+          <div data-tour="lesson-workspace" className="min-w-0 max-lg:order-3">
             <LessonWorkspace
               course={course}
               tab={tab}
@@ -393,7 +400,7 @@ function LessonView({ course: initialCourse }: { course: Course }) {
         </div>
 
         {currentTrail ? (
-          <aside data-tour="lesson-trail" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:col-span-4">
+          <aside data-tour="lesson-trail" className="flex min-w-0 flex-col gap-4 max-lg:order-2 lg:sticky lg:top-24 lg:col-span-4">
             <TrailPipelinePanel
               trail={currentTrail}
               current={{
@@ -439,7 +446,7 @@ function LessonView({ course: initialCourse }: { course: Course }) {
             </TrailPipelinePanel>
           </aside>
         ) : (
-          <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:col-span-4">
+          <aside className="flex min-w-0 flex-col gap-4 max-lg:order-2 lg:sticky lg:top-24 lg:col-span-4">
             <div data-tour="lesson-curriculum">
               <CurriculumPanel
                 modules={modules}
@@ -515,7 +522,7 @@ export function LessonPage() {
 
 function DeadlineLockedCourse({ course, businessDays }: { course: Course; businessDays: number }) {
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-2 py-16 text-center">
+    <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-2 pb-16 text-center sm:pt-16">
       <BackButton fallback="/conteudos" className="self-start" />
       <h1 className="mt-4 font-display text-2xl font-bold text-ink">{course.title}</h1>
       <DeadlineLockNotice businessDays={businessDays} />
@@ -528,7 +535,7 @@ function LockedCourse({ course, lock }: { course: Course; lock: NonNullable<Cour
   const navigate = useNavigate()
   const preview = isStudentPreview(useLocation().search)
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-5 py-16 text-center">
+    <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-5 pb-16 text-center sm:pt-16">
       <BackButton fallback="/conteudos" className="self-start" />
       <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-line bg-elevated text-accent shadow-card">
         <Lock size={28} />

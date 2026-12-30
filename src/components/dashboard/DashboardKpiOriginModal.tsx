@@ -44,6 +44,7 @@ export function DashboardKpiOriginModal({
       {
         key: 'reason',
         header: 'Motivo',
+        mobile: 'title',
         filterValues: (row) => [row.reason],
         render: (row) => row.reason,
       },

@@ -73,7 +73,8 @@ export function DocumentDropzone({
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-fill text-accent">
           <Upload size={22} />
         </span>
-        <p className="font-display text-sm font-semibold text-ink">Arraste o arquivo ou clique para enviar</p>
+        <p className="font-display text-sm font-semibold text-ink"><span className="[@media(hover:none)]:hidden">Arraste o arquivo ou clique para enviar</span>
+          <span className="hidden [@media(hover:none)]:inline">Toque para escolher o arquivo</span></p>
         <p className="text-xs text-muted">PDF, Word (.doc, .docx) e Excel (.xls, .xlsx)</p>
       </button>
       <input
@@ -109,7 +110,7 @@ export function DocumentDropzone({
                 type="button"
                 aria-label={`Remover ${item.file.name}`}
                 onClick={() => onChange(files.filter((file) => file.id !== item.id))}
-                className="soaco-press rounded-lg p-2 text-muted hover:bg-fill hover:text-ink"
+                className="soaco-press rounded-lg p-3 text-muted sm:p-2 hover:bg-fill hover:text-ink"
               >
                 <Trash2 size={16} />
               </button>

@@ -15,7 +15,7 @@ export function BackButton({ fallback, className }: { fallback: string; classNam
         else navigate(fallback)
       }}
       className={cn(
-        'inline-flex w-fit items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-1.5 text-sm text-ink transition-colors hover:bg-fill',
+        'inline-flex w-fit items-center gap-1.5 min-h-10 rounded-lg border border-line bg-elevated px-3 py-1.5 text-sm text-ink transition-colors hover:bg-fill',
         className,
       )}
     >

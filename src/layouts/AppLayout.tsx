@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import { Header } from '@/components/layout/Header'
+import { MobileNav } from '@/components/layout/MobileNav'
 import { PageTransition } from '@/components/layout/PageTransition'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { OnboardingTour } from '@/components/onboarding/OnboardingTour'
@@ -57,10 +58,11 @@ export function AppLayout() {
           <section className="soaco-main">
             <div data-soaco-scroll className="relative min-h-0 flex-1 overflow-y-auto">
               <Header />
-              <main className="relative z-0 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+              <main className="soaco-page relative z-0 px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
                 <DataGate />
               </main>
             </div>
+            <MobileNav />
           </section>
         </div>
       </div>

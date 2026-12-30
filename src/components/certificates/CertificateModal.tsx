@@ -82,13 +82,13 @@ export function CertificateModal({
             </div>
           )}
         </div>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted">
             {preview
               ? `Exemplo com os dados do formulário. O nome do colaborador e o código entram na conclusão ${data?.trail ? 'da trilha' : 'do curso'}.`
               : `Código de verificação: ${data?.code ?? ''}`}
           </p>
-          <div className="flex gap-2">
+          <div className="soaco-actions flex gap-2">
             <Button variant="secondary" icon={<Printer size={16} />} disabled={!current} onClick={print}>
               Imprimir / Salvar PDF
             </Button>

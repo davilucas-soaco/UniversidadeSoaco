@@ -203,11 +203,11 @@ export function ExamEditorModal({
               />
             </label>
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className="font-display text-xs font-semibold tracking-widest text-muted uppercase">
                 Perguntas · {draft.questions.length}
               </p>
-              <p className="text-[11px] text-muted">Clique no círculo para marcar a resposta correta.</p>
+              <p className="text-[11px] text-muted">Marque o círculo da resposta correta.</p>
             </div>
 
             {draft.questions.map((question, index) => {
@@ -252,7 +252,7 @@ export function ExamEditorModal({
                           aria-label={`${action.label} ${index + 1}`}
                           onClick={action.onClick}
                           disabled={action.disabled}
-                          className="rounded-lg p-1.5 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-70"
+                          className="rounded-lg p-2.5 text-muted transition hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-35 sm:p-1.5"
                         >
                           {action.icon}
                         </button>
@@ -335,7 +335,7 @@ export function ExamEditorModal({
                               options: item.options.filter((entry) => entry.key !== option.key),
                             }))
                           }
-                          className="rounded-lg p-1 text-muted transition hover:bg-fill hover:text-danger disabled:pointer-events-none disabled:opacity-70"
+                          className="rounded-lg p-2.5 text-muted transition hover:bg-fill hover:text-danger sm:p-1 disabled:pointer-events-none disabled:opacity-70"
                         >
                           <X size={14} />
                         </button>
@@ -347,7 +347,7 @@ export function ExamEditorModal({
                     <button
                       type="button"
                       onClick={() => updateQuestion(question.key, (item) => ({ ...item, options: [...item.options, newOption()] }))}
-                      className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+                      className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-accent hover:underline max-sm:h-10"
                     >
                       <Plus size={14} /> Adicionar opção
                     </button>
@@ -371,7 +371,7 @@ export function ExamEditorModal({
             </p>
           ) : null}
 
-          <div className="flex shrink-0 justify-end gap-2 border-t border-line pt-4">
+          <div className="soaco-actions flex shrink-0 justify-end gap-2 border-t border-line pt-4">
             <Button variant="outline" onClick={onClose} disabled={saving}>
               Cancelar
             </Button>

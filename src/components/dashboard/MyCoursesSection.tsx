@@ -31,7 +31,7 @@ export function MyCoursesSection() {
   return (
     <section
       id="tour-courses"
-      className="flex h-full flex-col gap-4 rounded-2xl border border-line bg-elevated p-6 shadow-md"
+      className="flex h-full flex-col gap-4 rounded-2xl border border-line bg-elevated p-4 shadow-md sm:p-6"
     >
       <div className="flex flex-col justify-between gap-3 border-b border-line/80 pb-3 sm:flex-row sm:items-center">
         <div>
@@ -46,9 +46,11 @@ export function MyCoursesSection() {
           {courses.length === 0 ? 'Nenhum curso foi destinado a você ainda.' : 'Nenhum curso nesta categoria.'}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 overflow-visible sm:grid-cols-2 md:grid-cols-3">
+        <div className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto [scrollbar-width:none] max-sm:-mx-4 max-sm:px-4 sm:grid sm:grid-cols-2 sm:overflow-visible md:grid-cols-3 [&::-webkit-scrollbar]:hidden">
           {visible.map((course) => (
-            <CourseCard key={course.id} course={course} onOpen={() => openCourse(course)} />
+            <div key={course.id} className="w-[66%] shrink-0 snap-start only:w-full sm:w-auto">
+              <CourseCard course={course} onOpen={() => openCourse(course)} />
+            </div>
           ))}
         </div>
       )}
@@ -56,7 +58,7 @@ export function MyCoursesSection() {
       <button
         type="button"
         onClick={() => navigate('/conteudos')}
-        className="mt-auto inline-flex items-center gap-1.5 self-end font-display text-xs font-semibold text-accent hover:underline"
+        className="mt-auto inline-flex items-center gap-1.5 self-end font-display max-sm:-m-2 max-sm:p-2 text-xs font-semibold text-accent hover:underline"
       >
         Ver todos os cursos <ArrowRight size={14} />
       </button>

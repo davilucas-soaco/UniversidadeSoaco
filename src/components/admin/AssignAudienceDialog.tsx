@@ -123,7 +123,7 @@ export function AssignAudienceDialog({
         </div>
       ) : null}
       {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
-      <div className="mt-6 flex justify-end gap-2">
+      <div className="soaco-actions mt-6 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose} disabled={saving}>
           Cancelar
         </Button>

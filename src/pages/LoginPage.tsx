@@ -41,13 +41,17 @@ export function LoginPage() {
 
   return (
     <AuthShell title="Acesse sua conta" subtitle="Entre com o e-mail ou o usuário e a sua senha.">
-      <form onSubmit={(event) => void onSubmit(event)} className="mt-8 flex flex-col gap-4" noValidate>
+      <form onSubmit={(event) => void onSubmit(event)} className="mt-6 flex flex-col gap-4 sm:mt-8" noValidate>
         <label className="relative block">
           <span className="sr-only">E-mail ou usuário</span>
           <Mail size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />
           <input
             type="text"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            inputMode="email"
             placeholder="E-mail ou usuário"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -71,7 +75,7 @@ export function LoginPage() {
         <button
           type="button"
           onClick={() => setTermsOpen(true)}
-          className="self-start text-left text-[11px] font-medium text-muted underline decoration-muted/40 underline-offset-2 hover:text-ink"
+          className="self-start py-1.5 text-left text-xs sm:py-0 sm:text-[11px] font-medium text-muted underline decoration-muted/40 underline-offset-2 hover:text-ink"
         >
           Política de privacidade e termos de uso
         </button>

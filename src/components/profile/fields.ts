@@ -1,5 +1,5 @@
 export const profileFieldClass =
-  'h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent/50 focus:ring-4 focus:ring-accent/10'
+  'soaco-field h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent/50 focus:ring-4 focus:ring-accent/10'
 
 /** Campo bloqueado. O clique passa para o rótulo, que mostra o cursor de proibido. */
 export const lockedFieldClass =

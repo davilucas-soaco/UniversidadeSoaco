@@ -153,7 +153,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
         aria-hidden
         className={cn(
           'relative flex shrink-0 justify-center self-stretch pt-9',
-          edge ? (dragKey ? 'w-6' : 'w-2') : 'w-10',
+          edge ? (dragKey ? 'w-6' : 'w-2') : 'w-8 sm:w-10',
         )}
       >
         {active ? (
@@ -219,7 +219,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-start overflow-x-auto px-4 pt-1 pb-3">
+      <div className="flex snap-x scroll-px-4 items-start overflow-x-auto px-2 pt-1 pb-3 sm:px-4">
         {stages.map((stage, index) => {
           const group = isGroup(stage)
           const into: StageDropTarget = { type: 'into', key: stage.key }
@@ -233,7 +233,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
                 {...dragProps(stage.key, '[data-substage]')}
                 {...dropProps(into)}
                 className={cn(
-                  'relative w-72 shrink-0 rounded-2xl border transition',
+                  'relative w-64 shrink-0 snap-center rounded-2xl border transition sm:w-72',
                   readOnly
                     ? 'cursor-default bg-fill shadow-none'
                     : 'cursor-grab bg-elevated shadow-sm active:cursor-grabbing',
@@ -361,7 +361,7 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
           <button
             type="button"
             onClick={onAdd}
-            className="soaco-press flex h-[94px] w-40 shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line text-muted transition hover:border-accent/60 hover:text-accent"
+            className="soaco-press flex h-[94px] w-36 shrink-0 snap-center flex-col sm:w-40 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line text-muted transition hover:border-accent/60 hover:text-accent"
           >
             <Plus size={18} />
             <span className="font-display text-xs font-semibold">Nova etapa</span>
@@ -369,7 +369,10 @@ export function StagePipeline({ stages, selectedKey, sequential, onSelect, onMov
         )}
       </div>
 
-      <p className="px-6 text-[11px] text-muted">
+      <p className={cn('px-4 pb-4 text-[11px] text-muted sm:hidden', readOnly && 'hidden')}>
+        Selecione uma etapa para editar. Os botões logo abaixo mudam a ordem ou a transformam em subetapa.
+      </p>
+      <p className={cn('px-4 text-[11px] text-muted sm:block sm:px-6', readOnly ? 'pb-4 sm:pb-0' : 'hidden')}>
         {readOnly
           ? 'Etapas e subetapas bloqueadas para consulta. Clique em Editar para alterar.'
           : 'Arraste as etapas para reordenar. Solte uma etapa sobre outra para torná-la subetapa. Arraste as subetapas para mudar a ordem ou levá-las a outra etapa.'}

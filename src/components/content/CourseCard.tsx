@@ -66,9 +66,9 @@ export function CourseCard({
       <button
         type="button"
         onClick={onOpen}
-        className="soaco-press group flex w-full items-center gap-4 rounded-xl p-1.5 text-left hover:bg-fill/70"
+        className="soaco-press group flex w-full items-center gap-3 rounded-xl p-1.5 text-left hover:bg-fill/70 active:bg-fill sm:gap-4"
       >
-        <div className="relative h-[74px] w-[132px] shrink-0 overflow-hidden rounded-lg">
+        <div className="relative h-[68px] w-[112px] shrink-0 sm:h-[74px] sm:w-[132px] overflow-hidden rounded-lg">
           <CourseCover
             accent={course.cover.accent}
             icon={course.cover.icon}
@@ -84,8 +84,8 @@ export function CourseCard({
           </span>
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3 className="truncate font-display text-sm font-semibold text-ink">{course.title}</h3>
+          <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
+            <h3 className="font-display text-sm leading-snug font-semibold text-ink max-sm:line-clamp-2 sm:truncate">{course.title}</h3>
             <CoverBadge course={course} />
           </div>
           <p className="mt-0.5 text-xs text-muted">{meta}</p>
@@ -111,7 +111,7 @@ export function CourseCard({
           title={course.title}
           className="h-full w-full transition duration-500 group-hover:scale-110"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/20 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/20 to-transparent max-sm:from-black/95 max-sm:via-black/65" />
 
         <div className="absolute top-2.5 left-2.5">
           <CoverBadge course={course} />
@@ -135,7 +135,7 @@ export function CourseCard({
           <h3 className="line-clamp-2 font-display text-sm leading-snug font-semibold text-white drop-shadow">
             {course.title}
           </h3>
-          <p className="mt-1 h-0 overflow-hidden text-[11px] text-white/75 opacity-0 transition-all duration-300 group-hover:h-4 group-hover:opacity-100">
+          <p className="mt-1 h-0 overflow-hidden text-[11px] text-white/75 opacity-0 transition-all duration-300 group-hover:h-4 group-hover:opacity-100 [@media(hover:none)]:h-4 [@media(hover:none)]:opacity-100">
             {meta}
           </p>
           <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-white/20">

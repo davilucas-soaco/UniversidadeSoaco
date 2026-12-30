@@ -191,14 +191,14 @@ export function TrailFormPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col pb-12">
-      <BackButton fallback="/admin/conteudos?aba=trilhas" className="mb-6" />
+    <div className="mx-auto flex w-full max-w-5xl flex-col pb-4 sm:pb-12">
+      <BackButton fallback="/admin/conteudos?aba=trilhas" className="mb-4 sm:mb-6" />
 
-      <div className="mb-8">
+      <div className="mb-5 sm:mb-8">
         <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
           {readOnly ? 'Consulta' : editing ? 'Edição' : 'Cadastro'}
         </p>
-        <h1 className="mt-1 font-display text-[32px] leading-10 font-bold tracking-tight text-ink">
+        <h1 className="mt-1 font-display text-2xl leading-8 font-bold sm:text-[32px] sm:leading-10 tracking-tight text-ink">
           {readOnly ? form.title || 'Trilha' : editing ? 'Editar trilha' : 'Nova trilha'}
         </h1>
         <p className="mt-1 text-sm text-muted">
@@ -208,13 +208,13 @@ export function TrailFormPage() {
         </p>
       </div>
 
-      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-6" noValidate>
+      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4 sm:gap-6" noValidate>
         {/* 1 · Informações */}
         <Card data-tour="trail-info">
-          <div className="border-b border-line px-6 py-4">
+          <div className="border-b border-line px-4 py-4 sm:px-6">
             <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">1 · Informações</p>
           </div>
-          <div className="flex flex-col gap-5 p-6">
+          <div className="flex flex-col gap-5 p-4 sm:p-6">
             <Field label="Nome da trilha" icon={<Type size={15} />} locked={readOnly}>
               <input
                 value={form.title}
@@ -222,7 +222,7 @@ export function TrailFormPage() {
                 onChange={(event) => update('title', event.target.value)}
                 className={cn(profileFieldClass, readOnly && lockedFieldClass)}
                 placeholder="Ex.: Formação em Compras"
-                autoFocus={!editing}
+                autoFocus={!editing && window.matchMedia('(pointer: fine)').matches}
               />
             </Field>
             <Field label="Descrição" icon={<FileText size={15} />} locked={readOnly}>
@@ -259,7 +259,7 @@ export function TrailFormPage() {
                   size="sm"
                   icon={<Eye size={15} />}
                   onClick={() => setCertificatePreview(previewCertificate())}
-                  className="shrink-0 self-start sm:self-center"
+                  className="shrink-0 max-sm:h-11 sm:self-center"
                 >
                   Ver prévia
                 </Button>
@@ -270,7 +270,7 @@ export function TrailFormPage() {
 
         {/* 2 · Destinado a */}
         <Card data-tour="trail-audience">
-          <div className="flex flex-col gap-1 border-b border-line px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1 border-b border-line px-4 py-4 sm:px-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">2 · Destinado a</p>
               <p className="mt-0.5 text-xs text-muted">Quem recebe a trilha passa a ter todos os cursos dela.</p>
@@ -281,7 +281,7 @@ export function TrailFormPage() {
                 : `${audienceCount} colaborador${audienceCount > 1 ? 'es recebem' : ' recebe'} a trilha`}
             </span>
           </div>
-          <div className="flex flex-col gap-6 p-6">
+          <div className="flex flex-col gap-5 p-4 sm:gap-6 sm:p-6">
             <fieldset
               disabled={readOnly}
               className={cn(
@@ -312,11 +312,11 @@ export function TrailFormPage() {
 
         {/* 3 · Cursos */}
         <Card data-tour="trail-courses">
-          <div className="flex flex-col gap-4 border-b border-line px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 border-b border-line px-4 py-4 sm:px-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">3 · Cursos</p>
               <p className="mt-0.5 text-xs text-muted">
-                {readOnly ? 'Cursos na ordem da trilha.' : 'Adicione os cursos e arraste para definir a ordem.'}
+                {readOnly ? 'Cursos na ordem da trilha.' : 'Adicione os cursos e defina a ordem.'}
               </p>
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
@@ -331,7 +331,7 @@ export function TrailFormPage() {
               </div>
             </div>
           </div>
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <TrailCoursesEditor
               courses={courses}
               value={form.courseIds}
@@ -342,7 +342,7 @@ export function TrailFormPage() {
           </div>
         </Card>
 
-        <div className="flex flex-col-reverse gap-3 rounded-2xl border border-line bg-surface px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
+        <div className="soaco-form-bar flex flex-col-reverse gap-3 rounded-2xl border border-line bg-surface px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
           {readOnly ? (
             <Button type="button" icon={<Pencil size={16} />} onClick={() => setUnlocked(true)}>
               Editar

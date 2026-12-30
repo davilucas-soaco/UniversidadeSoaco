@@ -225,6 +225,7 @@ export function CollaboratorsPage() {
             <button
               type="button"
               title="Editar"
+              data-label="Editar"
               aria-label={`Editar ${user.name}`}
               onClick={() => setModal({ open: true, user })}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
@@ -236,6 +237,7 @@ export function CollaboratorsPage() {
                 <button
                   type="button"
                   title={user.active ? 'Desativar acesso' : 'Reativar acesso'}
+                  data-label={user.active ? 'Desativar' : 'Reativar'}
                   aria-label={user.active ? `Desativar ${user.name}` : `Reativar ${user.name}`}
                   onClick={() => (user.active ? setConfirm({ action: 'deactivate', user }) : void setActive(user, true))}
                   className={cn(
@@ -248,6 +250,7 @@ export function CollaboratorsPage() {
                 <button
                   type="button"
                   title="Excluir"
+                  data-label="Excluir"
                   aria-label={`Excluir ${user.name}`}
                   onClick={() => setConfirm({ action: 'delete', user })}
                   className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-danger"
@@ -268,11 +271,11 @@ export function CollaboratorsPage() {
   const pendingCount = data?.users.filter((user) => user.active && user.mustChangePassword).length ?? 0
 
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col pb-12">
-      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col pb-4 sm:pb-12">
+      <div className="mb-5 flex flex-col sm:mb-8 justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">Governança</p>
-          <h1 className="mt-1 font-display text-[32px] leading-10 font-bold tracking-tight text-ink">Colaboradores</h1>
+          <h1 className="mt-1 font-display text-2xl leading-8 font-bold sm:text-[32px] sm:leading-10 tracking-tight text-ink">Colaboradores</h1>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
             Cadastre os usuários e escolha a permissão de cada um. Alunos veem Dashboard e Meus cursos; administradores
             destinam os cursos e gerenciam o restante.
@@ -280,6 +283,7 @@ export function CollaboratorsPage() {
         </div>
         <Button
           data-tour="users-new"
+          className="max-sm:h-11"
           icon={<UserPlus size={16} />}
           onClick={() => setModal({ open: true, user: null })}
           disabled={!data}
@@ -301,15 +305,15 @@ export function CollaboratorsPage() {
         </div>
       ) : (
         <>
-          <div data-tour="users-kpis" className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div data-tour="users-kpis" className="mb-4 grid grid-cols-3 gap-2 sm:mb-6 sm:gap-4">
             {[
               { label: 'Cadastrados', value: total },
               { label: 'Ativos', value: activeCount },
               { label: 'Aguardando 1º acesso', value: pendingCount },
             ].map((item) => (
-              <Card key={item.label} className="p-4">
-                <p className="font-display text-[11px] font-semibold tracking-wider text-muted uppercase">{item.label}</p>
-                <p className="mt-2 font-display text-2xl font-bold text-ink">{item.value}</p>
+              <Card key={item.label} className="flex flex-col justify-between p-3 sm:p-4">
+                <p className="font-display text-[11px] leading-4 font-semibold text-muted sm:tracking-wider sm:uppercase">{item.label}</p>
+                <p className="mt-1 font-display text-2xl sm:mt-2 font-bold text-ink">{item.value}</p>
               </Card>
             ))}
           </div>

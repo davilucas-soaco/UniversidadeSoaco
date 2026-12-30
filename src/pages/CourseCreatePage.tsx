@@ -458,14 +458,14 @@ export function CourseCreatePage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col pb-12">
-      <BackButton fallback="/admin/conteudos" className="mb-6" />
+    <div className="mx-auto flex w-full max-w-5xl flex-col pb-4 sm:pb-12">
+      <BackButton fallback="/admin/conteudos" className="mb-4 sm:mb-6" />
 
-      <div className="mb-8">
+      <div className="mb-5 sm:mb-8">
         <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
           {readOnly ? 'Consulta' : editing ? 'Edição' : 'Cadastro'}
         </p>
-        <h1 className="mt-1 font-display text-[32px] leading-10 font-bold tracking-tight text-ink">
+        <h1 className="mt-1 font-display text-2xl leading-8 font-bold sm:text-[32px] sm:leading-10 tracking-tight text-ink">
           {readOnly ? form.title || 'Curso' : editing ? 'Editar curso' : 'Novo curso'}
         </h1>
         <p className="mt-1 text-sm text-muted">
@@ -475,13 +475,13 @@ export function CourseCreatePage() {
         </p>
       </div>
 
-      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-6" noValidate>
+      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4 sm:gap-6" noValidate>
         {/* 1 · Informações */}
         <Card data-tour="course-info">
-          <div className="border-b border-line px-6 py-4">
+          <div className="border-b border-line px-4 py-4 sm:px-6">
             <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">1 · Informações</p>
           </div>
-          <div className="grid gap-5 p-6 md:grid-cols-2">
+          <div className="grid gap-5 p-4 sm:p-6 md:grid-cols-2">
             <Field label="Nome do curso" icon={<Type size={15} />} locked={readOnly} className="md:col-span-2">
               <input
                 value={form.title}
@@ -489,7 +489,7 @@ export function CourseCreatePage() {
                 onChange={(event) => update('title', event.target.value)}
                 className={cn(profileFieldClass, readOnly && lockedFieldClass)}
                 placeholder="Ex.: Integração de novos colaboradores"
-                autoFocus={!editing}
+                autoFocus={!editing && window.matchMedia('(pointer: fine)').matches}
               />
             </Field>
             <Field label="Categoria" icon={<FolderOpen size={15} />} locked={readOnly}>
@@ -532,14 +532,14 @@ export function CourseCreatePage() {
                 className={cn(profileFieldClass, 'h-auto resize-y py-2.5', readOnly && lockedFieldClass)}
               />
             </Field>
-            <div className="flex flex-col gap-3 md:col-span-2 sm:flex-row sm:items-center">
+            <div className="flex gap-3 md:col-span-2 sm:items-center">
               <ResolvableCourseCover
                 accent="navy"
                 icon="book"
                 title={form.title || 'Capa do curso'}
                 image={coverCustom ? coverPreview : null}
                 videoUrl={coverCustom ? null : videoDaCapa}
-                className="h-24 w-40 shrink-0 rounded-xl"
+                className="h-16 w-28 shrink-0 rounded-xl sm:h-24 sm:w-40"
               />
               <div className="flex min-w-0 flex-col gap-2">
                 <p className="inline-flex items-center gap-1.5 font-display text-xs font-semibold tracking-wide text-ink">
@@ -597,7 +597,7 @@ export function CourseCreatePage() {
                   size="sm"
                   icon={<Eye size={15} />}
                   onClick={() => setCertificatePreview(previewCertificate())}
-                  className="shrink-0 self-start sm:self-center"
+                  className="shrink-0 max-sm:h-11 sm:self-center"
                 >
                   Ver prévia
                 </Button>
@@ -608,7 +608,7 @@ export function CourseCreatePage() {
 
         {/* 2 · Destinado a (vale para o curso inteiro) */}
         <Card data-tour="course-audience">
-          <div className="flex flex-col gap-1 border-b border-line px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1 border-b border-line px-4 py-4 sm:px-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">2 · Destinado a</p>
               <p className="mt-0.5 text-xs text-muted">Vale para o curso inteiro, com todas as etapas.</p>
@@ -619,7 +619,7 @@ export function CourseCreatePage() {
                 : `${audienceCount} colaborador${audienceCount > 1 ? 'es recebem' : ' recebe'} o curso`}
             </span>
           </div>
-          <div className="flex flex-col gap-6 p-6">
+          <div className="flex flex-col gap-5 p-4 sm:gap-6 sm:p-6">
             <fieldset
               disabled={readOnly}
               className={cn(
@@ -653,7 +653,7 @@ export function CourseCreatePage() {
 
         {/* 3 · Etapas (pipeline) e conteúdo da etapa selecionada */}
         <Card className="overflow-hidden">
-          <div className="flex flex-col gap-4 border-b border-line px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 border-b border-line px-4 py-4 sm:px-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-display text-[11px] font-semibold tracking-widest text-muted uppercase">3 · Etapas</p>
               <h2 className="mt-0.5 font-display text-lg font-semibold text-ink">Pipeline do curso</h2>
@@ -720,7 +720,7 @@ export function CourseCreatePage() {
 
         <div
           data-tour="course-footer"
-          className="flex flex-col-reverse gap-3 rounded-2xl border border-line bg-surface px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
+          className="soaco-form-bar flex flex-col-reverse gap-3 rounded-2xl border border-line bg-surface px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
         >
           {readOnly ? (
             <Button type="button" icon={<Pencil size={16} />} onClick={() => setUnlocked(true)}>

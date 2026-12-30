@@ -77,8 +77,17 @@ export function ProfileCoursesCard() {
 
   return (
     <Card className="h-full">
-      <CardContent className="p-5 sm:p-6">
-        <h2 className="mb-4 font-display text-lg font-semibold text-ink">Cursos</h2>
+      <CardContent className="p-4 sm:p-6">
+        <div className="mb-3 flex items-center justify-between gap-3 sm:mb-4">
+          <h2 className="font-display text-lg font-semibold text-ink">Cursos</h2>
+          <button
+            type="button"
+            onClick={() => navigate('/conteudos')}
+            className="-m-2 p-2 font-display text-xs font-semibold text-accent sm:hidden"
+          >
+            Ver todos
+          </button>
+        </div>
         <DataTable
           variant="plain"
           rows={courses}
@@ -94,7 +103,7 @@ export function ProfileCoursesCard() {
             <button
               type="button"
               onClick={() => navigate('/conteudos')}
-              className="rounded-lg border border-line px-3 py-2 text-xs font-semibold whitespace-nowrap text-ink transition hover:bg-fill"
+              className="rounded-lg border border-line px-3 py-2 text-xs font-semibold max-sm:hidden whitespace-nowrap text-ink transition hover:bg-fill"
             >
               Ver todos
             </button>

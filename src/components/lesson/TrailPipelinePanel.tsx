@@ -74,7 +74,7 @@ export function TrailPipelinePanel({
         </div>
       </div>
 
-      <ol className="flex max-h-[calc(100vh-260px)] flex-col overflow-y-auto p-2">
+      <ol className="flex flex-col p-2 lg:max-h-[calc(100vh-260px)] lg:overflow-y-auto">
         {courses.map((course, index) => {
           const isCurrent = course.id === current.id
           const done = course.status === 'concluido'
@@ -116,13 +116,13 @@ export function TrailPipelinePanel({
               </button>
 
               {isCurrent || certificate ? (
-                <div className="flex flex-col gap-2 pb-2 pl-10">
+                <div className="flex flex-col gap-2 pb-2 pl-6 sm:pl-10">
                   {isCurrent ? <div data-tour="lesson-curriculum">{children}</div> : null}
                   {certificate ? (
                     <button
                       type="button"
                       onClick={() => onCertificate(certificate)}
-                      className="soaco-press inline-flex w-fit items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-ink transition hover:bg-fill"
+                      className="soaco-press inline-flex w-fit items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-ink transition hover:bg-fill max-sm:h-10"
                     >
                       <Printer size={14} /> Imprimir certificado
                     </button>
@@ -137,7 +137,7 @@ export function TrailPipelinePanel({
       <button
         type="button"
         onClick={onOpenTrail}
-        className="border-t border-line px-4 py-2.5 text-center text-xs text-muted transition-colors hover:bg-fill hover:text-ink"
+        className="border-t border-line px-4 py-3.5 text-center sm:py-2.5 text-xs text-muted transition-colors hover:bg-fill hover:text-ink"
       >
         Ver a trilha completa
       </button>

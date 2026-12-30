@@ -37,6 +37,7 @@ html[data-theme='light'] {
   --soaco-header-glass: rgb(244 244 245 / 0.72);
   --soaco-header-glass-line: rgb(4 30 66 / 0.08);
   --soaco-header-edge: rgb(244 244 245 / 0.42);
+  --soaco-nav-glass: rgb(250 250 251 / 0.86);
   --soaco-popover-glass: rgb(255 255 255 / 0.88);
   --soaco-shadow-card: 0 12px 32px -20px rgb(4 30 66 / 0.2);
   --soaco-shadow-float: 0 24px 50px -28px rgb(4 30 66 / 0.26);
@@ -74,6 +75,7 @@ html[data-theme='dark'] {
   --soaco-header-glass: rgb(12 13 17 / 0.64);
   --soaco-header-glass-line: rgb(255 255 255 / 0.06);
   --soaco-header-edge: rgb(12 13 17 / 0.4);
+  --soaco-nav-glass: rgb(16 18 23 / 0.86);
   --soaco-popover-glass: rgb(18 20 26 / 0.94);
   --soaco-shadow-card: 0 12px 28px -18px rgb(0 0 0 / 0.65);
   --soaco-shadow-float: 0 28px 60px -24px rgb(0 0 0 / 0.55);
@@ -139,9 +141,40 @@ html[data-theme='dark'] {
   --radius-4xl: 1.5rem;
 }
 
+/* Espaço ocupado pela barra de navegação do celular (0 no desktop e com o teclado aberto). */
+:root {
+  --soaco-nav-h: 0px;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --soaco-nav-h: calc(3.75rem + env(safe-area-inset-bottom));
+  }
+
+  html:has(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='date']):focus, textarea:focus),
+  html.soaco-immersive {
+    --soaco-nav-h: 0px;
+  }
+}
+
 @layer base {
   * {
     @apply border-line;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  button,
+  a,
+  label,
+  select,
+  summary,
+  [role='button'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
   html,
@@ -228,6 +261,8 @@ html[data-theme='dark'] {
     position: relative;
     display: flex;
     height: 100svh;
+    height: 100dvh;
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     overflow: hidden;
     background: var(--soaco-canvas);
     transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -265,6 +300,65 @@ html[data-theme='dark'] {
     flex: 1;
     flex-direction: column;
     overflow: hidden;
+  }
+
+  .soaco-page {
+    padding-bottom: 1.5rem;
+  }
+
+  @media (max-width: 1023px) {
+    .soaco-page {
+      padding-bottom: calc(3.75rem + env(safe-area-inset-bottom) + 1rem);
+    }
+  }
+
+  .soaco-mobile-nav {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    justify-content: space-around;
+    padding: 0.25rem max(0.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom)
+      max(0.25rem, env(safe-area-inset-left));
+    border-top: 1px solid var(--soaco-header-glass-line);
+    background: var(--soaco-nav-glass);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+  }
+
+  @media (min-width: 1024px) {
+    .soaco-mobile-nav {
+      display: none;
+    }
+  }
+
+  .soaco-mobile-nav-item {
+    display: flex;
+    min-width: 0;
+    max-width: 8rem;
+    height: 3.5rem;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1875rem;
+    border-radius: 0.75rem;
+    color: var(--soaco-muted);
+    font-size: 0.6875rem;
+    line-height: 1;
+    transition:
+      color 160ms ease,
+      transform 100ms ease-out;
+  }
+
+  .soaco-mobile-nav-item:active {
+    transform: scale(0.94);
+  }
+
+  .soaco-mobile-nav-item.is-active {
+    color: var(--soaco-accent);
+    font-weight: 700;
   }
 
   .soaco-sidebar {
@@ -433,6 +527,7 @@ html[data-theme='dark'] {
   .soaco-header-glass {
     position: sticky;
     top: 0;
+    padding-top: env(safe-area-inset-top);
     background: var(--soaco-header-glass);
     border-bottom: none;
     box-shadow:
@@ -472,19 +567,232 @@ html[data-theme='dark'] {
 }
 
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+/* No toque fica a barra do próprio aparelho, que não ocupa espaço. */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--soaco-muted);
+    border-radius: 999px;
+    border: 2px solid transparent;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 
-::-webkit-scrollbar-thumb {
-  background: var(--soaco-muted);
-  border-radius: 999px;
-  border: 2px solid transparent;
+/* Abaixo de 16px o iPhone dá zoom na página ao focar um campo. */
+@media (max-width: 1023px), (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: 1rem !important;
+  }
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+@media (max-width: 1023px) {
+  .soaco-nav-item {
+    min-height: 3rem;
+  }
+
+  .soaco-sidebar .soaco-brand-slot {
+    padding-top: calc(1.15rem + env(safe-area-inset-top));
+  }
+
+  .soaco-sidebar nav {
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  html:has(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='date']):focus, textarea:focus)
+    .soaco-mobile-nav {
+    display: none;
+  }
+}
+
+/* Fileira do celular: os itens ficam lado a lado e o próximo aparece cortado, indicando que há mais. */
+@media (max-width: 639px) {
+  .soaco-shelf {
+    --soaco-shelf-item: 42%;
+    display: flex;
+    gap: 0.75rem;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 1rem;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .soaco-shelf::-webkit-scrollbar {
+    display: none;
+  }
+
+  .soaco-shelf > * {
+    min-width: 0;
+    flex: 0 0 max(var(--soaco-shelf-item), 9.75rem);
+    scroll-snap-align: start;
+  }
+
+  .soaco-shelf-courses {
+    --soaco-shelf-item: 60%;
+  }
+
+  .soaco-shelf-trails {
+    --soaco-shelf-item: 86%;
+  }
+
+  .soaco-shelf-trails > :only-child {
+    flex-basis: 100%;
+  }
+}
+
+html.soaco-immersive .soaco-mobile-nav,
+html.soaco-immersive .soaco-header-glass {
+  display: none;
+}
+
+/* Celular deitado: a altura é pouca, então a barra encolhe, o cabeçalho rola e o vídeo cabe inteiro. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  :root {
+    --soaco-nav-h: calc(2.75rem + env(safe-area-inset-bottom));
+  }
+
+  .soaco-header-glass {
+    position: relative;
+  }
+
+  .soaco-mobile-nav {
+    padding-block: 0 env(safe-area-inset-bottom);
+  }
+
+  .soaco-mobile-nav-item {
+    height: 2.75rem;
+    flex-direction: row;
+    gap: 0.5rem;
+  }
+
+  .soaco-player {
+    height: calc(100dvh - var(--soaco-nav-h) - 1rem);
+    aspect-ratio: auto;
+  }
+}
+
+/* Tela cheia sem a API do navegador (iPhone). */
+.soaco-fullscreen-fallback {
+  position: fixed !important;
+  inset: 0;
+  z-index: 60;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  border-radius: 0 !important;
+  padding-top: env(safe-area-inset-top);
+}
+
+.soaco-search-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  background: var(--soaco-elevated);
+  animation: soaco-search-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes soaco-search-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+/* Ações de uma linha da tabela quando ela vira cartão: alvo grande e nome visível. */
+.soaco-card-actions > div {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.375rem;
+}
+
+.soaco-card-actions button {
+  display: flex;
+  min-height: 3.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border-radius: 0.75rem;
+  background: var(--soaco-fill);
+  padding: 0.375rem 0.25rem;
+  font-size: 0.6875rem;
+  line-height: 1;
+}
+
+.soaco-card-actions button::after {
+  content: attr(data-label);
+}
+
+.soaco-card-actions button:active {
+  background: var(--soaco-line);
+}
+
+.soaco-card-inline button {
+  display: flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  background: var(--soaco-fill);
+}
+
+@media (max-width: 639px) {
+  input.soaco-field,
+  select.soaco-field,
+  div.soaco-field {
+    height: 2.75rem;
+  }
+
+  /* Botões finais de um painel: ocupam a largura e ficam presos à base enquanto o conteúdo rola. */
+  .soaco-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    flex-flow: row wrap-reverse;
+    gap: 0.5rem;
+    margin-inline: -0.25rem;
+    padding: 0.75rem 0.25rem 0;
+    background: var(--soaco-elevated);
+  }
+
+  .soaco-actions > button {
+    height: 2.875rem;
+    flex: 1 1 auto;
+    padding-inline: 1rem;
+  }
+
+  /* Barra de salvar dos formulários longos, acima da navegação. */
+  .soaco-form-bar {
+    position: sticky;
+    bottom: calc(var(--soaco-nav-h) + 0.5rem);
+    z-index: 15;
+    flex-direction: row;
+    padding: 0.5rem;
+    background: var(--soaco-elevated);
+    box-shadow: var(--soaco-shadow-float);
+  }
+
+  .soaco-form-bar > button {
+    height: 2.875rem;
+    flex: 1 1 auto;
+    padding-inline: 0.75rem;
+  }
 }
 
 .introjs-tooltipReferenceLayer,
@@ -611,19 +919,31 @@ body.soaco-touring [id^='tour-'] {
 }
 
 @media (max-width: 639px) {
-  /* The drawer and a tooltip positioned at its side don't fit together on a phone. */
-  body.soaco-tour-aside-focus .soaco-tour {
+  /* No celular o balão fica fixo acima da navegação: ao lado do alvo ele não cabe. */
+  body.soaco-touring .soaco-tour {
     position: fixed;
-    inset: auto 12px 12px !important;
+    inset: auto 12px calc(3.75rem + env(safe-area-inset-bottom) + 14px) !important;
+    transform: none !important;
     width: min(352px, calc(100vw - 24px));
     min-width: 0;
-    max-height: calc(100dvh - 24px);
-    margin-inline: auto;
+    max-height: 60dvh;
+    margin: 0 auto !important;
     overflow: auto;
   }
 
-  body.soaco-tour-aside-focus .soaco-tour .introjs-arrow {
-    display: none;
+  body.soaco-touring .soaco-tour .introjs-arrow {
+    display: none !important;
+  }
+
+  /* O anel para na borda: para fora ele criaria barras de rolagem no balão. */
+  body.soaco-touring .soaco-tour::before {
+    inset: 0;
+    border-radius: 17px;
+  }
+
+  /* Folga para o último item da tela subir acima do balão. */
+  body.soaco-touring .soaco-page {
+    padding-bottom: 60dvh;
   }
 }
 
@@ -907,6 +1227,13 @@ html[data-theme='dark'] .soaco-popover {
     inset 0 1px 0 rgb(255 255 255 / 0.06);
 }
 
+/* Dentro do cabeçalho translúcido o desfoque não alcança a página, e o texto de trás aparece. */
+@media (max-width: 1023px) {
+  .soaco-popover {
+    background: var(--soaco-elevated);
+  }
+}
+
 .soaco-popover.is-leaving {
   pointer-events: none;
   animation: soaco-dematerialize 220ms cubic-bezier(0.64, 0, 0.78, 0) both;
@@ -960,13 +1287,63 @@ html[data-theme='dark'] .soaco-modal-scrim {
   filter: blur(0);
 }
 
+.soaco-sheet-handle {
+  position: relative;
+}
+
+@media (max-width: 639px) {
+  .soaco-modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .soaco-modal-panel {
+    max-width: none;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 1.25rem);
+    border-width: 1px 0 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    opacity: 1;
+    filter: none;
+    transform: translate3d(0, 105%, 0);
+    transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .soaco-modal.is-open .soaco-modal-panel {
+    filter: none;
+    transform: translate3d(0, 0, 0);
+  }
+
+  /* Alça de arraste: a área sensível vai até o topo do painel. */
+  .soaco-sheet-handle {
+    margin-top: -1rem;
+    padding-top: 1.5rem;
+    touch-action: none;
+  }
+
+  .soaco-sheet-handle::before {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    left: 50%;
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: 999px;
+    background: var(--soaco-line);
+    transform: translateX(-50%);
+  }
+}
+
 .soaco-toast {
   animation: soaco-toast-in 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-html.soaco-modal-open .soaco-shell {
-  transform: scale(0.992);
-  transform-origin: center center;
+@media (min-width: 640px) {
+  html.soaco-modal-open .soaco-shell {
+    transform: scale(0.992);
+    transform-origin: center center;
+  }
 }
 
 .soaco-drawer-scrim {
@@ -1092,6 +1469,27 @@ html.soaco-modal-open .soaco-shell {
   box-shadow: var(--soaco-shadow-float);
 }
 
+/* Trecho do vídeo sendo carregado na barra de progresso do player. */
+.soaco-video-loading {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  animation: soaco-video-loading 1.1s linear infinite;
+}
+
+@keyframes soaco-video-loading {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .soaco-video-loading {
+    animation: none;
+  }
+}
+
 @keyframes soaco-comment-fly {
   0% {
     opacity: 0;
@@ -1138,6 +1536,7 @@ html.soaco-modal-open .soaco-shell {
   .soaco-popover,
   .soaco-popover.is-leaving,
   .soaco-toast,
+  .soaco-search-overlay,
   .soaco-auth-card::before,
   .soaco-auth-card::after {
     animation: none;
@@ -1170,6 +1569,12 @@ html.soaco-modal-open .soaco-shell {
 }
 
 @media (prefers-reduced-transparency: reduce) {
+  .soaco-mobile-nav {
+    background: var(--soaco-elevated);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
   .soaco-header-glass,
   .soaco-popover,
   .soaco-modal-scrim,
@@ -1193,6 +1598,11 @@ html.soaco-modal-open .soaco-shell {
 }
 
 @media (prefers-contrast: more) {
+  .soaco-mobile-nav {
+    border-top-color: var(--soaco-ink);
+    background: var(--soaco-elevated);
+  }
+
   .soaco-header-glass,
   .soaco-popover,
   .soaco-modal-panel {

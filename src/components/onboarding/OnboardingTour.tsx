@@ -2,12 +2,31 @@ import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import introJs from 'intro.js'
 import 'intro.js/introjs.css'
-import { hasSeenTour, markTourSeen, tourForPath, type TourPosition } from '@/data/onboarding'
+import { hasSeenTour, markTourSeen, tourForPath, type OnboardingStep, type TourPosition } from '@/data/onboarding'
 import { useLayout } from '@/context/LayoutContext'
 import { useOnboarding } from '@/context/OnboardingContext'
 
 function isMobileViewport() {
   return window.innerWidth < 1024
+}
+
+/** No celular o balão fica fixo na base da tela (index.css), sem depender do alvo. */
+function hasDockedTooltip() {
+  return window.innerWidth < 640
+}
+
+/** Troca o passo pela versão de celular quando o alvo do desktop não está à vista. */
+function stepForViewport(step: OnboardingStep): OnboardingStep {
+  if (!isMobileViewport()) return step
+  const target = document.querySelector(step.element)
+  const adapted = step.mobile && !(target && isElementVisible(target)) ? { ...step, ...step.mobile } : step
+  return {
+    ...adapted,
+    description: adapted.description
+      .replaceAll('Clique', 'Toque')
+      .replaceAll('clique', 'toque')
+      .replaceAll('clicando', 'tocando'),
+  }
 }
 
 const BLUR_LAYER_ID = 'soaco-tour-blur'
@@ -112,7 +131,7 @@ function headerOffset() {
 }
 
 function isFixedTourTarget(target: Element) {
-  return Boolean(target.closest('aside') || target.closest('header'))
+  return Boolean(target.closest('aside, header, .soaco-mobile-nav'))
 }
 
 function clampScroll(top: number) {
@@ -151,7 +170,7 @@ function waitForScrollEnd(timeout = 700) {
 
 /** Espaço acima do alvo quando o balão abre em cima dele (altura do balão + respiro). */
 function roomAboveFor(position: TourPosition | undefined) {
-  if (position !== 'top') return 0
+  if (position !== 'top' || hasDockedTooltip()) return 0
   const tooltip = document.querySelector('.soaco-tour')
   const height = tooltip instanceof HTMLElement ? tooltip.offsetHeight : 0
   return Math.max(height, 220) + 32
@@ -235,12 +254,13 @@ function isElementVisible(element: Element) {
   const style = window.getComputedStyle(element)
   if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false
   const rect = element.getBoundingClientRect()
-  return rect.width > 0 && rect.height > 0
+  // A gaveta fechada continua no documento, só que fora da tela.
+  return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < window.innerWidth
 }
 
 export function OnboardingTour() {
   const { token } = useOnboarding()
-  const { openMobile, closeMobile } = useLayout()
+  const { closeMobile } = useLayout()
   const { pathname } = useLocation()
   // Cada pedido manual (token) roda uma única vez; trocar de tela não o reabre.
   const handledToken = useRef(0)
@@ -261,12 +281,10 @@ export function OnboardingTour() {
       await waitForElement(definition.ready, 6000)
       await wait(manual ? 280 : 900)
       if (cancelled) return
-      if (isMobileViewport() && definition.steps.some((step) => step.element.startsWith('#tour-collaborator'))) {
-        openMobile()
-        await wait(280)
-      }
+      if (isMobileViewport()) closeMobile()
 
       const steps = definition.steps
+        .map(stepForViewport)
         .filter((step) => {
           const element = document.querySelector(step.element)
           return element ? isElementVisible(element) : false
@@ -303,8 +321,11 @@ export function OnboardingTour() {
         buttonClass: 'soaco-tour-btn',
       })
 
+      const decorate = () => decorateTooltip((tour?.getCurrentStep() ?? 0) + 1, steps.length)
+
       const trackHole = () => {
         window.clearTimeout(holeTimer)
+        decorate()
         updateBlurHole()
         const helper = document.querySelector('.introjs-helperLayer')
         const finish = () => {
@@ -314,6 +335,8 @@ export function OnboardingTour() {
         helper?.addEventListener('transitionend', finish)
         holeTimer = window.setTimeout(() => {
           helper?.removeEventListener('transitionend', finish)
+          // O intro.js redesenha o balão no meio da troca de passo e apaga o contador.
+          decorate()
           updateBlurHole()
         }, 520)
       }
@@ -321,7 +344,7 @@ export function OnboardingTour() {
       const roomAbove = (target: Element) => roomAboveFor(steps.find((step) => target.matches(step.element))?.position)
 
       const syncTooltip = async (target?: HTMLElement) => {
-        decorateTooltip((tour?.getCurrentStep() ?? 0) + 1, steps.length)
+        decorate()
         const element = target ?? document.querySelector('.introjs-showElement')
         syncFocusClass(element)
         if (element instanceof HTMLElement) {
@@ -334,12 +357,6 @@ export function OnboardingTour() {
       tour.onBeforeChange(async (target) => {
         if (cancelled) return false
         syncFocusClass(target)
-        const inSidebar = Boolean(target?.closest('aside'))
-        if (isMobileViewport()) {
-          if (inSidebar) openMobile()
-          else closeMobile()
-          await wait(280)
-        }
         if (target) await scrollTargetIntoPlace(target, false, roomAbove(target))
         return true
       })
@@ -379,7 +396,7 @@ export function OnboardingTour() {
       unmountTourChrome()
       void tour?.exit(true)
     }
-  }, [token, pathname, openMobile, closeMobile])
+  }, [token, pathname, closeMobile])
 
   return null
 }

@@ -59,7 +59,7 @@ export function ExamsCard() {
         className: 'w-full max-w-0',
         render: (exam) => (
           <div className="min-w-0">
-            <p className="truncate font-display text-sm font-semibold text-ink">{exam.title}</p>
+            <p className="font-display text-sm leading-snug font-semibold text-ink md:truncate">{exam.title}</p>
             {exam.description ? <p className="truncate text-[11px] text-muted">{exam.description}</p> : null}
           </div>
         ),
@@ -120,6 +120,7 @@ export function ExamsCard() {
             <button
               type="button"
               title="Editar"
+              data-label="Editar"
               aria-label={`Editar ${exam.title}`}
               onClick={() => setEditing({ id: exam.id })}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
@@ -129,6 +130,7 @@ export function ExamsCard() {
             <button
               type="button"
               title="Excluir"
+              data-label="Excluir"
               aria-label={`Excluir ${exam.title}`}
               onClick={() => setRemoving(exam)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-danger"
@@ -144,18 +146,18 @@ export function ExamsCard() {
 
   return (
     <Card>
-      <CardContent className="flex flex-col gap-5 p-5 sm:p-6">
-        <div className="flex items-start gap-3">
+      <CardContent className="flex flex-col gap-5 p-4 sm:p-6">
+        <div className="flex items-start gap-3 max-sm:flex-wrap">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-fill text-accent">
             <ClipboardCheck size={20} />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 max-sm:basis-[60%]">
             <h2 className="font-display text-lg font-semibold text-ink">Provas</h2>
             <p className="text-xs text-muted">
               Cadastre a prova uma vez e escolha-a nas etapas de qualquer curso. O colaborador conclui a etapa ao ser aprovado.
             </p>
           </div>
-          <Button size="sm" icon={<Plus size={16} />} onClick={() => setEditing({ id: null })} className="shrink-0">
+          <Button size="sm" icon={<Plus size={16} />} onClick={() => setEditing({ id: null })} className="shrink-0 max-sm:h-11 max-sm:w-full">
             Nova prova
           </Button>
         </div>

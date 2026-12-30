@@ -153,7 +153,7 @@ export function TermsDialog({
           >
             <input
               type="checkbox"
-              className="mt-0.5 h-4 w-4 accent-[var(--soaco-accent)]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--soaco-accent)] max-sm:h-5 max-sm:w-5"
               checked={confirmed}
               disabled={!readToEnd || accepting}
               onChange={(event) => setConfirmed(event.target.checked)}
@@ -167,7 +167,7 @@ export function TermsDialog({
           )}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
             {mandatory ? (
-              <button type="button" onClick={onLogout} className="text-xs font-medium text-muted hover:text-ink">
+              <button type="button" onClick={onLogout} className="text-xs font-medium text-muted hover:text-ink max-sm:-mb-2 max-sm:min-h-11">
                 Sair
               </button>
             ) : (

@@ -89,7 +89,7 @@ export function KpiCards() {
   const { openCourse, element: courseOpener } = useCourseOpener()
 
   return (
-    <section id="tour-indicators" className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
+    <section id="tour-indicators" className="soaco-shelf mb-5 grid grid-cols-2 gap-3 sm:mb-8 sm:gap-6 xl:grid-cols-4">
       {metrics.map((metric) => {
         const Icon = icons[metric.key]
         const kind = tone[metric.key]
@@ -100,25 +100,25 @@ export function KpiCards() {
             onClick={() => setOpenCard(metric.key)}
             aria-label={`Ver origem de ${metric.label}`}
             className={cn(
-              'flex flex-col justify-between rounded-2xl border border-line bg-elevated p-6 text-left shadow-md transition-all',
+              'flex min-w-0 flex-col justify-between rounded-2xl border border-line bg-elevated p-3.5 text-left active:bg-fill sm:p-6 shadow-md transition-all',
               kind === 'gold' ? 'hover:border-accent/40' : 'hover:border-accent-2/30',
             )}
           >
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-2 flex items-start justify-between gap-2 sm:mb-3 sm:items-center">
               <span className="font-display text-xs font-semibold tracking-[0.04em] text-muted">{metric.label}</span>
-              <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl border', iconBox[kind])}>
-                <Icon size={21} strokeWidth={1.8} />
+              <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:h-10 sm:w-10 sm:rounded-xl', iconBox[kind])}>
+                <Icon strokeWidth={1.8} className="h-[17px] w-[17px] sm:h-[21px] sm:w-[21px]" />
               </div>
             </div>
             <div>
-              <div className="font-display text-[32px] leading-10 font-bold tracking-tight text-ink">
+              <div className="font-display text-[26px] leading-8 font-bold tracking-tight sm:text-[32px] sm:leading-10 text-ink">
                 {formatValue(metric.value)}
                 {metric.value == null ? null : metric.unit === '%' ? (
                   <span className="text-base font-semibold text-accent">%</span>
                 ) : (
                   <span
                     className={cn(
-                      'ml-1.5 text-base',
+                      'ml-1 text-xs sm:ml-1.5 sm:text-base',
                       kind === 'gold' ? 'font-semibold text-accent' : 'font-normal text-muted',
                     )}
                   >
@@ -126,21 +126,21 @@ export function KpiCards() {
                   </span>
                 )}
               </div>
-              <div className="mt-1 flex items-center gap-2 font-display text-xs font-semibold">
+              <div className="mt-1 flex items-center gap-2 font-display text-[11px] leading-4 font-semibold sm:text-xs">
                 {metric.trend === 'up' ? (
                   <span className="inline-flex items-center gap-1 text-accent">
-                    <TrendingUp size={15} />
+                    <TrendingUp size={15} className="shrink-0" />
                     {metric.detail}
                   </span>
                 ) : metric.trend === 'sync' ? (
                   <span className="inline-flex items-center gap-1 text-accent-2">
-                    <RefreshCw size={14} />
+                    <RefreshCw size={14} className="shrink-0" />
                     {metric.detail}
                   </span>
                 ) : (
                   <span
                     className={cn(
-                      'rounded-full border px-2 py-0.5 text-[11px]',
+                      'rounded-lg border px-2 py-0.5 text-[11px] sm:rounded-full',
                       kind === 'gold'
                         ? 'border-accent/30 bg-accent/20 text-accent'
                         : 'border-line bg-fill font-medium text-muted',

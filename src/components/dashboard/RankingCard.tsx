@@ -132,15 +132,15 @@ export function RankingCard({ className }: { className?: string }) {
   return (
     <section
       id="tour-ranking"
-      className={cn('flex flex-col gap-4 rounded-2xl border border-line bg-elevated p-6 shadow-md', className)}
+      className={cn('flex flex-col gap-4 rounded-2xl border border-line bg-elevated p-4 shadow-md sm:p-6', className)}
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-line/80 pb-3">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line/80 pb-3">
         <div>
           <h2 className="font-display text-xl leading-7 font-semibold tracking-tight text-ink">Ranking</h2>
           <p className="text-xs text-muted">Pontos conquistados neste mês</p>
         </div>
         {me ? (
-          <span className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 font-display text-[11px] font-semibold text-accent">
+          <span className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 font-display text-[11px] font-semibold whitespace-nowrap text-accent">
             Você: {me.position}º · Top {ranking.percentile}%
           </span>
         ) : (

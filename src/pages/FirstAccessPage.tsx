@@ -55,7 +55,7 @@ export function FirstAccessPage() {
       title={`Bem-vindo, ${user.firstName}!`}
       subtitle="Este é o seu primeiro acesso. Crie uma senha pessoal para continuar."
     >
-      <form onSubmit={(event) => void onSubmit(event)} className="mt-8 flex flex-col gap-4" noValidate>
+      <form onSubmit={(event) => void onSubmit(event)} className="mt-6 flex flex-col gap-4 sm:mt-8" noValidate>
         <label className="relative block">
           <span className="sr-only">Senha inicial</span>
           <KeyRound size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />
@@ -75,12 +75,16 @@ export function FirstAccessPage() {
           <input
             type="password"
             autoComplete="new-password"
-            placeholder="Nova senha (mín. 8, letras e números)"
+            placeholder="Nova senha"
+            aria-describedby="nova-senha-regra"
             value={next}
             onChange={(event) => setNext(event.target.value)}
             className={authFieldClass}
           />
         </label>
+        <p id="nova-senha-regra" className="-mt-2 text-xs text-muted">
+          Mínimo de 8 caracteres, com letras e números.
+        </p>
         <label className="relative block">
           <span className="sr-only">Confirmar nova senha</span>
           <LockKeyhole size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />
@@ -97,7 +101,7 @@ export function FirstAccessPage() {
         <button
           type="button"
           onClick={() => setTermsOpen(true)}
-          className="self-start text-left text-[11px] font-medium text-muted underline decoration-muted/40 underline-offset-2 hover:text-ink"
+          className="self-start py-1.5 text-left text-xs sm:py-0 sm:text-[11px] font-medium text-muted underline decoration-muted/40 underline-offset-2 hover:text-ink"
         >
           Política de privacidade e termos de uso
         </button>
@@ -116,7 +120,7 @@ export function FirstAccessPage() {
         <button
           type="button"
           onClick={() => void logout().then(() => navigate('/login', { replace: true }))}
-          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted hover:text-ink"
+          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted hover:text-ink max-sm:-my-2 max-sm:min-h-11"
         >
           <LogOut size={14} /> Sair
         </button>

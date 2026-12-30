@@ -132,7 +132,7 @@ export function ConfirmDialog({
                 aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
                 aria-pressed={visible}
                 onClick={() => setVisible((current) => !current)}
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-muted transition hover:bg-fill hover:text-ink"
+                className="absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted transition hover:bg-fill hover:text-ink"
               >
                 {visible ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
@@ -144,7 +144,7 @@ export function ConfirmDialog({
             ) : null}
           </div>
         ) : null}
-        <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <div className="soaco-actions mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onCancel} disabled={busy} className="px-4 sm:px-5">
             Cancelar
           </Button>

@@ -83,7 +83,7 @@ export function AdminTrailsPanel() {
               ))}
             </div>
             <div className="min-w-0">
-              <p className="truncate font-display text-sm font-semibold text-ink">{trail.title}</p>
+              <p className="font-display text-sm leading-snug font-semibold text-ink md:truncate">{trail.title}</p>
               <p className="truncate text-[11px] text-muted">{trail.courses.map((course) => course.title).join(' → ')}</p>
             </div>
           </div>
@@ -161,6 +161,7 @@ export function AdminTrailsPanel() {
             <button
               type="button"
               title="Destinar"
+              data-label="Destinar"
               aria-label={`Destinar ${trail.title}`}
               onClick={() => setAssigning(trail)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
@@ -170,6 +171,7 @@ export function AdminTrailsPanel() {
             <button
               type="button"
               title="Ver configurações da trilha"
+              data-label="Configurar"
               aria-label={`Ver configurações da trilha ${trail.title}`}
               onClick={() => navigate(`/admin/trilhas/${trail.id}/editar`)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
@@ -179,6 +181,7 @@ export function AdminTrailsPanel() {
             <button
               type="button"
               title="Testar visão aluno"
+              data-label="Simular"
               aria-label={`Testar visão aluno de ${trail.title}`}
               onClick={() => navigate(studentPreviewPath(`/trilha/${trail.id}`, true))}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
@@ -188,6 +191,7 @@ export function AdminTrailsPanel() {
             <button
               type="button"
               title="Excluir"
+              data-label="Excluir"
               aria-label={`Excluir ${trail.title}`}
               onClick={() => setRemoving(trail)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-danger"

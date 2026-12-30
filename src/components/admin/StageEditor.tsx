@@ -127,7 +127,7 @@ function ExamPicker({
                   aria-checked={checked}
                   onClick={() => onChange(exam.id)}
                   className={cn(
-                    'flex w-full items-center gap-3 border-b border-line/60 px-4 py-2.5 text-left transition last:border-0',
+                    'flex w-full items-center gap-3 border-b border-line/60 px-4 py-3 text-left transition last:border-0 sm:py-2.5',
                     checked ? 'bg-accent/10' : 'hover:bg-fill',
                   )}
                 >
@@ -143,7 +143,7 @@ function ExamPicker({
                     <span className={cn('block truncate text-sm text-ink', checked && 'font-semibold')}>{exam.title}</span>
                     {exam.description ? <span className="block truncate text-[11px] text-muted">{exam.description}</span> : null}
                   </span>
-                  <span className="shrink-0 text-[11px] text-muted">
+                  <span className="shrink-0 text-right text-[11px] text-muted max-sm:max-w-[5.5rem]">
                     {exam.questionsCount} {exam.questionsCount === 1 ? 'pergunta' : 'perguntas'} · {exam.passingScore}%
                   </span>
                 </button>
@@ -196,7 +196,7 @@ function ActionButton({ label, icon, onClick, disabled, danger }: {
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'soaco-press flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-elevated text-muted transition disabled:pointer-events-none disabled:opacity-35',
+        'soaco-press flex h-11 w-11 items-center sm:h-9 sm:w-9 justify-center rounded-lg border border-line bg-elevated text-muted transition disabled:pointer-events-none disabled:opacity-35',
         danger ? 'hover:border-danger/40 hover:text-danger' : 'hover:border-accent/40 hover:text-ink',
       )}
     >
@@ -232,7 +232,7 @@ export function StageEditor({
   const documentCount = stage.documents.length + stage.files.length
 
   return (
-    <div className="flex flex-col gap-5 p-6">
+    <div className="flex flex-col gap-5 p-4 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className={cn('flex min-w-0 flex-1 flex-col gap-2', readOnly && 'cursor-not-allowed')}>
           <span className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
@@ -248,7 +248,7 @@ export function StageEditor({
           />
         </label>
         {readOnly ? null : (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 max-sm:[&>:last-child]:ml-auto">
           <ActionButton
             label={isChild ? 'Mover para cima' : 'Mover para a esquerda'}
             icon={<ArrowLeft size={16} className={cn(isChild && 'rotate-90')} />}
@@ -311,7 +311,7 @@ export function StageEditor({
       ) : (
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div role="radiogroup" aria-label="Conteúdo da etapa" className={cn('inline-flex w-fit rounded-xl border border-line bg-fill p-1', readOnly && 'cursor-not-allowed')}>
+            <div role="radiogroup" aria-label="Conteúdo da etapa" className={cn('grid grid-cols-3 rounded-xl border border-line bg-fill p-1 sm:inline-flex sm:w-fit', readOnly && 'cursor-not-allowed')}>
               {kinds.map((item) => (
                 <button
                   key={item.value}
@@ -322,7 +322,7 @@ export function StageEditor({
                   disabled={readOnly}
                   onClick={() => onChange({ kind: item.value })}
                   className={cn(
-                    'soaco-press inline-flex items-center gap-2 rounded-lg px-4 py-2 font-display text-xs font-semibold transition disabled:pointer-events-none disabled:cursor-default disabled:opacity-70',
+                    'soaco-press inline-flex items-center justify-center gap-1.5 rounded-lg px-1.5 py-3 font-display sm:gap-2 sm:px-4 sm:py-2 text-xs font-semibold transition disabled:pointer-events-none disabled:cursor-default disabled:opacity-70',
                     stage.kind === item.value ? 'bg-accent text-accent-ink shadow-sm' : 'text-muted hover:text-ink',
                   )}
                 >
@@ -382,7 +382,7 @@ export function StageEditor({
                               removedDocumentIds: [...stage.removedDocumentIds, doc.id],
                             })
                           }
-                          className="soaco-press rounded-lg p-2 text-muted hover:bg-fill hover:text-danger"
+                          className="soaco-press rounded-lg p-3 text-muted hover:bg-fill hover:text-danger sm:p-2"
                         >
                           <Trash2 size={16} />
                         </button>

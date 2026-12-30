@@ -115,7 +115,7 @@ export function EmailSettingsCard() {
 
   return (
     <Card>
-      <CardContent className="flex flex-col gap-5 p-5 sm:p-6">
+      <CardContent className="flex flex-col gap-5 p-4 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-fill text-accent">
@@ -235,7 +235,7 @@ export function EmailSettingsCard() {
               </ol>
             </details>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 max-sm:[&>button]:h-11 sm:flex-row sm:items-center sm:justify-end">
               <Button
                 variant="ghost"
                 icon={<ExternalLink size={15} />}

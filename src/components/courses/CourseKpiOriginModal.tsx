@@ -208,6 +208,7 @@ export function CourseKpiOriginModal({
       {
         key: 'title',
         header: 'Título',
+        mobile: 'title',
         filterValues: (row) => [row.title],
         render: (row) => <span className="font-medium text-ink">{row.title}</span>,
       },
@@ -233,6 +234,7 @@ export function CourseKpiOriginModal({
       {
         key: 'actions',
         header: 'Ações',
+        mobile: 'inline',
         align: 'right',
         render: (row) => (
           <button

@@ -111,14 +111,14 @@ export function TrailPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col pb-12">
+    <div className="mx-auto flex w-full max-w-5xl flex-col pb-4 sm:pb-12">
       <BackButton fallback="/conteudos" className="mb-4" />
       {preview ? (
         <p className="mb-4 rounded-xl border border-line bg-fill px-4 py-2 text-xs text-muted">
           Simulação da visão do aluno. Comentários e avaliações ficam só para consulta.
         </p>
       ) : null}
-      <nav className="mb-4 flex flex-wrap items-center gap-2 font-display text-xs text-muted" aria-label="Navegação">
+      <nav className="mb-4 hidden flex-wrap items-center sm:flex gap-2 font-display text-xs text-muted" aria-label="Navegação">
         <Link to="/conteudos" className="flex items-center gap-1 text-ink/80 transition-colors hover:text-accent">
           <GraduationCap size={16} className="text-accent" />
           <span>Meus Cursos</span>
@@ -128,12 +128,12 @@ export function TrailPage() {
       </nav>
 
       <Card data-tour="trail-hero" className="mb-6 overflow-hidden">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-6 p-5 sm:gap-x-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto_16rem] xl:grid-cols-[minmax(0,1fr)_auto_18rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-5 p-4 sm:gap-x-6 sm:gap-y-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto_16rem] xl:grid-cols-[minmax(0,1fr)_auto_18rem]">
           <div className="min-w-0 max-w-2xl">
             <p className="flex items-center gap-1.5 font-display text-[11px] font-semibold tracking-widest text-accent uppercase">
               <Route size={14} /> Trilha de cursos
             </p>
-            <h1 className="mt-2 font-display text-[28px] leading-tight font-bold tracking-tight text-ink sm:text-[32px]">
+            <h1 className="mt-2 font-display text-[22px] leading-tight sm:text-[32px] font-bold tracking-tight text-ink">
               {trail.title}
             </h1>
             {trail.description ? <p className="mt-2 text-sm leading-relaxed text-muted">{trail.description}</p> : null}
@@ -208,7 +208,7 @@ export function TrailPage() {
           const last = index === trail.courses.length - 1
           const concluded = course.status === 'concluido'
           return (
-            <li key={course.id} className="relative flex gap-4 pb-4 last:pb-0">
+            <li key={course.id} className="relative flex gap-3 pb-3 last:pb-0 sm:gap-4 sm:pb-4">
               {!last ? (
                 <span
                   aria-hidden
@@ -232,7 +232,7 @@ export function TrailPage() {
                 type="button"
                 onClick={() => openCourse(course)}
                 className={cn(
-                  'soaco-press group flex min-w-0 flex-1 items-center gap-4 rounded-2xl border border-line bg-elevated p-3 pr-4 text-left shadow-card transition-colors',
+                  'soaco-press group flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-line bg-elevated p-2.5 pr-3 sm:gap-4 sm:p-3 sm:pr-4 text-left shadow-card transition-colors',
                   course.lockedBy ? 'cursor-not-allowed opacity-70' : 'hover:border-accent/40',
                 )}
               >
@@ -242,13 +242,13 @@ export function TrailPage() {
                   image={course.cover.image}
                   title={course.title}
                   compact
-                  className={cn('h-16 w-28 shrink-0 rounded-xl', course.lockedBy && 'grayscale')}
+                  className={cn('h-14 w-[72px] shrink-0 rounded-xl sm:h-16 sm:w-28', course.lockedBy && 'grayscale')}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">
                     Curso {index + 1} · {course.category}
                   </p>
-                  <p className="truncate font-display text-sm font-semibold text-ink sm:text-base">{course.title}</p>
+                  <p className="font-display text-sm leading-snug font-semibold text-ink max-sm:line-clamp-2 sm:truncate sm:text-base">{course.title}</p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-xs text-muted">{hoursLabel(course.durationHours)}</span>
                     <StatusLine course={course} />

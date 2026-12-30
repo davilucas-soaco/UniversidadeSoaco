@@ -67,7 +67,7 @@ export function ProfileAccountCard() {
   return (
     <div className="flex flex-col gap-6">
       <Card>
-        <CardContent className="p-5 sm:p-6">
+        <CardContent className="p-4 sm:p-6">
           <div className="mb-5 flex items-center gap-2">
             <ShieldCheck size={18} className="text-accent" />
             <h2 className="font-display text-lg font-semibold text-ink">Conta e segurança</h2>
@@ -85,7 +85,7 @@ export function ProfileAccountCard() {
                 onChange={(event) => setEmailDraft(event.target.value)}
                 className={profileFieldClass}
               />
-              <Button type="submit" variant="secondary" disabled={savingEmail || email.trim().toLowerCase() === profile.email}>
+              <Button type="submit" variant="secondary" className="max-sm:h-11" disabled={savingEmail || email.trim().toLowerCase() === profile.email}>
                 Salvar
               </Button>
             </div>
@@ -121,7 +121,7 @@ export function ProfileAccountCard() {
                 onChange={(event) => setConfirmPassword(event.target.value)}
                 className={profileFieldClass}
               />
-              <Button type="submit" disabled={savingPassword} className="self-start">
+              <Button type="submit" disabled={savingPassword} className="max-sm:h-11 sm:self-start">
                 Atualizar senha
               </Button>
             </div>

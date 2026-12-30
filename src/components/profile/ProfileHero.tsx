@@ -69,7 +69,7 @@ export function ProfileHero() {
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-elevated shadow-card">
-      <div className="soaco-profile-banner relative h-40 overflow-hidden sm:h-48">
+      <div className="soaco-profile-banner relative h-28 overflow-hidden sm:h-48">
         <div className="pointer-events-none absolute inset-0 opacity-30">
           <svg className="absolute -top-10 right-8 h-[280px] w-[280px] text-accent-strong" fill="none" viewBox="0 0 400 400" aria-hidden>
             <polygon points="200,30 350,115 350,285 200,370 50,285 50,115" stroke="currentColor" strokeWidth="2.5" />
@@ -85,7 +85,7 @@ export function ProfileHero() {
         </div>
       </div>
 
-      <div className="relative px-5 pb-6 sm:px-8">
+      <div className="relative px-4 pb-4 sm:px-8 sm:pb-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             <div className="relative -mt-14 w-max sm:-mt-16">
@@ -112,7 +112,7 @@ export function ProfileHero() {
               <button
                 type="button"
                 onClick={() => setViewingPhoto(true)}
-                className="absolute right-1 bottom-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-accent text-accent-ink shadow-md transition hover:bg-accent-strong"
+                className="absolute right-1 bottom-1 inline-flex h-10 w-10 items-center justify-center rounded-full bg-accent text-accent-ink sm:h-8 sm:w-8 shadow-md transition hover:bg-accent-strong"
                 aria-label="Foto de perfil"
               >
                 <Camera size={14} />
@@ -131,8 +131,8 @@ export function ProfileHero() {
 
             <div className="min-w-0 sm:pt-4">
               <div className="flex items-center gap-2">
-                <h1 className="font-display text-2xl font-bold tracking-tight text-ink">{profile.name}</h1>
-                <BadgeCheck size={18} className="text-accent" />
+                <h1 className="font-display text-xl font-bold tracking-tight text-ink sm:text-2xl">{profile.name}</h1>
+                <BadgeCheck size={18} className="shrink-0 text-accent" />
               </div>
               <p className="mt-0.5 text-sm text-muted">{[jobTitle, sector].filter(Boolean).join(' · ')}</p>
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
@@ -140,15 +140,15 @@ export function ProfileHero() {
                   <MapPin size={13} />
                   {profile.location || 'Local não informado'}
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Mail size={13} />
+                <span className="inline-flex min-w-0 items-center gap-1.5 break-all">
+                  <Mail size={13} className="shrink-0" />
                   {profile.email}
                 </span>
               </div>
             </div>
           </div>
 
-          <Button variant="secondary" icon={<Pencil size={15} />} onClick={openEdit} className="self-start sm:mt-4">
+          <Button variant="secondary" icon={<Pencil size={15} />} onClick={openEdit} className="max-sm:h-11 sm:mt-4 sm:self-start">
             Editar perfil
           </Button>
         </div>
@@ -182,7 +182,7 @@ export function ProfileHero() {
             </div>
           )}
           <p className="text-center text-xs text-muted">JPG, PNG ou WEBP até 4 MB. A imagem é recortada em quadrado.</p>
-          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div className="flex w-full flex-col-reverse gap-2 max-sm:[&>button]:h-11 sm:flex-row sm:justify-end">
             {profile.photoUrl ? (
               <Button
                 variant="ghost"
@@ -241,7 +241,7 @@ export function ProfileHero() {
               />
             </label>
           </div>
-          <div className="mt-2 flex justify-end gap-2">
+          <div className="soaco-actions mt-2 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setEditing(false)}>
               Cancelar
             </Button>

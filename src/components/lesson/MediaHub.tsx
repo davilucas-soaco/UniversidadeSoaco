@@ -23,6 +23,7 @@ import { PlatformVideoPlayer } from '@/components/lesson/PlatformVideoPlayer'
 import { VideoEmbed } from '@/components/lesson/VideoEmbed'
 import { Avatar } from '@/components/ui/Avatar'
 import { useFeedback } from '@/context/FeedbackContext'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { isPdf } from '@/lib/documents'
 import { formatClock } from '@/lib/format'
 import { parseVideoUrl } from '@/lib/videoEmbed'
@@ -66,6 +67,8 @@ export function MediaHub({
   onExamSubmitted,
 }: MediaHubProps) {
   const { showToast } = useFeedback()
+  // Celulares não mostram o PDF dentro da página (o Android nem abre; o iPhone só a primeira página).
+  const touchDevice = useMediaQuery('(hover: none) and (pointer: coarse)')
   const [speedIndex, setSpeedIndex] = useState(1)
   const [page, setPage] = useState(1)
   const [documentIndex, setDocumentIndex] = useState(0)
@@ -116,7 +119,7 @@ export function MediaHub({
   const skip = (delta: number) => onElapsedChange(Math.min(duration, Math.max(0, elapsed + delta)))
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl max-sm:rounded-none max-sm:border-0 max-sm:shadow-none">
       <div className="flex items-center justify-between gap-4 border-b border-line bg-elevated/90 px-4 py-2.5 text-ink">
         <div className="flex items-center gap-2">
           {showVideo ? (
@@ -309,16 +312,16 @@ export function MediaHub({
           </div>
         </div>
       ) : (
-        <div className="flex aspect-video w-full flex-col bg-canvas p-5">
-          <div className="flex items-center justify-between border-b border-line pb-3">
-            <div className="flex items-center gap-2 text-ink">
-              <FileText size={18} className="text-accent" />
+        <div className="flex w-full flex-col bg-canvas p-4 sm:aspect-video sm:p-5">
+          <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
+            <div className="flex min-w-0 items-center gap-2 text-ink">
+              <FileText size={18} className="shrink-0 text-accent" />
               <span className="truncate font-display text-sm font-semibold">
                 {staged ? (currentDocument?.name ?? lesson.title) : (pdfLesson?.title ?? `Apostila: ${course.moduleTitles[0]}`)}
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <span className="font-display text-xs text-muted">
+              <span className={cn('font-display text-xs text-muted', staged && documents.length < 2 && 'max-sm:hidden')}>
                 {staged ? 'Arquivo' : 'Página'} {position} de {pages}
               </span>
               {staged && documentUrl ? (
@@ -332,17 +335,32 @@ export function MediaHub({
             </div>
           </div>
           <div className="my-4 flex-1 overflow-hidden rounded-lg border border-line bg-elevated">
-            {currentDocument && documentUrl && isPdf(currentDocument.mime, currentDocument.name) ? (
+            {currentDocument && documentUrl && touchDevice && isPdf(currentDocument.mime, currentDocument.name) ? (
+              <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-4 p-6 text-center">
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-fill text-accent">
+                  <FileText size={26} />
+                </span>
+                <p className="font-display text-sm font-semibold break-words text-ink">{currentDocument.name}</p>
+                <a
+                  href={documentUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="soaco-press flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-xl bg-accent font-display text-sm font-semibold text-accent-ink"
+                >
+                  <BookOpenText size={18} /> Abrir documento
+                </a>
+              </div>
+            ) : currentDocument && documentUrl && isPdf(currentDocument.mime, currentDocument.name) ? (
               <iframe title={currentDocument.name} src={documentUrl} className="h-full min-h-[280px] w-full border-0 bg-white" />
             ) : currentDocument && documentUrl ? (
               <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 p-6 text-center">
                 <FileText size={28} className="text-accent" />
                 <p className="font-display text-sm font-semibold text-ink">{currentDocument.name}</p>
-                <p className="text-xs text-muted">Word e Excel abrem no aplicativo do seu computador.</p>
+                <p className="text-xs text-muted">Word e Excel abrem no aplicativo do seu aparelho.</p>
                 <a
                   href={documentUrl}
                   download={currentDocument.name}
-                  className="soaco-press rounded-lg bg-accent px-4 py-2 font-display text-xs font-semibold text-accent-ink"
+                  className="soaco-press rounded-lg bg-accent px-5 py-3 font-display text-xs sm:px-4 sm:py-2 font-semibold text-accent-ink"
                 >
                   Baixar arquivo
                 </a>
@@ -369,21 +387,21 @@ export function MediaHub({
               </div>
             )}
           </div>
-          <div className="flex items-center justify-between">
+          <div className={cn('flex items-center justify-between', staged && documents.length < 2 && 'max-sm:hidden')}>
             <button
               type="button"
               disabled={position === 1}
               onClick={() => goTo(Math.max(1, position - 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink disabled:opacity-70"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink disabled:opacity-70 max-sm:h-11 max-sm:px-4"
             >
               <ChevronLeft size={14} /> Anterior
             </button>
-            <span className="text-[11px] text-muted">Validado pela equipe de treinamento</span>
+            <span className="hidden text-[11px] text-muted sm:inline">Validado pela equipe de treinamento</span>
             <button
               type="button"
               disabled={position === pages}
               onClick={() => goTo(Math.min(pages, position + 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink disabled:opacity-70"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-fill px-3 py-1.5 font-display text-xs font-semibold text-ink disabled:opacity-70 max-sm:h-11 max-sm:px-4"
             >
               Próxima <ChevronRight size={14} />
             </button>

@@ -112,7 +112,7 @@ function NamedItemForm({
         </p>
       ) : null}
 
-      <div className="mt-2 flex justify-end gap-2">
+      <div className="soaco-actions mt-2 flex justify-end gap-2">
         <Button variant="outline" onClick={onCancel} disabled={saving}>
           Cancelar
         </Button>
@@ -178,16 +178,16 @@ export function NamedListCard({
 
   return (
     <Card className="h-full">
-      <CardContent className="flex h-full flex-col p-5 sm:p-6">
-        <div className="mb-5 flex items-start gap-3">
+      <CardContent className="flex h-full flex-col p-4 sm:p-6">
+        <div className="mb-4 flex items-start gap-3 max-sm:flex-wrap sm:mb-5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-fill text-accent">
             {icon}
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 max-sm:basis-[60%]">
             <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
             <p className="text-xs text-muted">{subtitle}</p>
           </div>
-          <Button size="sm" icon={<Plus size={16} />} onClick={() => setForm({ mode: 'create' })} className="shrink-0">
+          <Button size="sm" icon={<Plus size={16} />} onClick={() => setForm({ mode: 'create' })} className="shrink-0 max-sm:h-11 max-sm:w-full">
             Adicionar
           </Button>
         </div>
@@ -224,9 +224,9 @@ export function NamedListCard({
             </div>
           ) : null}
           {visible.map((item) => (
-            <div key={item.id} className="group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-fill/50">
+            <div key={item.id} className="group flex items-center gap-3 py-2.5 pr-1.5 pl-3.5 sm:gap-4 sm:px-4 sm:py-3 transition-colors hover:bg-fill/50">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink">{item.name}</p>
+                <p className="text-sm font-medium text-ink sm:truncate">{item.name}</p>
                 {item.description ? <p className="truncate text-xs text-muted">{item.description}</p> : null}
                 <p className="text-xs text-muted sm:hidden">{countLabel(item.count)}</p>
               </div>
@@ -239,7 +239,7 @@ export function NamedListCard({
                   title="Editar"
                   aria-label={`Editar ${item.name}`}
                   onClick={() => setForm({ mode: 'edit', item })}
-                  className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
+                  className="rounded-lg p-3.5 text-muted sm:p-2 transition hover:bg-fill hover:text-ink"
                 >
                   <Pencil size={15} />
                 </button>
@@ -248,7 +248,7 @@ export function NamedListCard({
                   title="Excluir"
                   aria-label={`Excluir ${item.name}`}
                   onClick={() => setRemoving(item)}
-                  className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-danger"
+                  className="rounded-lg p-3.5 text-muted sm:p-2 transition hover:bg-fill hover:text-danger"
                 >
                   <Trash2 size={15} />
                 </button>

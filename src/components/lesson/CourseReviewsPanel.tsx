@@ -65,7 +65,7 @@ export function CourseReviewsPanel({ courseId, readOnly = false }: { courseId: s
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-6 rounded-xl border border-line bg-elevated/70 p-5 md:flex-row md:items-center">
+      <div className="flex flex-col gap-6 rounded-xl border border-line bg-elevated/70 p-4 sm:p-5 md:flex-row md:items-center">
         <div className="flex flex-col items-center gap-1 md:min-w-[160px]">
           <span className="font-display text-5xl font-bold text-ink">
             {data.average == null ? '—' : data.average.toFixed(1).replace('.', ',')}
@@ -101,20 +101,20 @@ export function CourseReviewsPanel({ courseId, readOnly = false }: { courseId: s
         </p>
       ) : (
         <div className="flex flex-col gap-3 rounded-xl border border-line bg-elevated p-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span className="font-display text-sm font-semibold text-ink">
               Sua avaliação{data.mine && !draft ? <span className="ml-2 text-xs font-normal text-muted">enviada</span> : null}
             </span>
-            <div className="flex items-center gap-1 text-star">
+            <div className="flex items-center text-star max-sm:-ml-2 sm:gap-1">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
                   type="button"
                   aria-label={`${star} ${star === 1 ? 'estrela' : 'estrelas'}`}
                   onClick={() => setDraft({ rating: star, comment })}
-                  className="transition-transform hover:scale-110"
+                  className="transition-transform hover:scale-110 max-sm:p-2"
                 >
-                  <Star size={22} fill={star <= rating ? 'currentColor' : 'transparent'} />
+                  <Star className="h-7 w-7 sm:h-[22px] sm:w-[22px]" fill={star <= rating ? 'currentColor' : 'transparent'} />
                 </button>
               ))}
             </div>
@@ -129,7 +129,7 @@ export function CourseReviewsPanel({ courseId, readOnly = false }: { courseId: s
                 placeholder="Conte o que achou do curso (opcional)"
                 className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted focus:border-accent/60 focus:outline-none"
               />
-              <div className="flex justify-end gap-2">
+              <div className="flex justify-end gap-2 max-sm:[&>button]:h-11 max-sm:[&>button]:flex-1">
                 {draft ? (
                   <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={saving}>
                     Cancelar
@@ -160,8 +160,8 @@ export function CourseReviewsPanel({ courseId, readOnly = false }: { courseId: s
               review.isMine ? 'border-accent/30' : 'border-line',
             )}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+              <div className="flex min-w-0 items-center gap-3">
                 <Avatar name={review.author} initials={review.initials} size="md" />
                 <div className="flex flex-col">
                   <span className="font-display text-sm font-semibold text-ink">

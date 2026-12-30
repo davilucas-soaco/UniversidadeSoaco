@@ -27,6 +27,8 @@ function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
   document.documentElement.style.colorScheme = theme
   document.documentElement.classList.toggle('dark', theme === 'dark')
+  // Barra do navegador no celular acompanha o fundo da tela.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0c0d11' : '#f4f4f5')
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

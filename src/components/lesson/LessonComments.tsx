@@ -80,14 +80,14 @@ function Composer({
               setOpen(false)
               onCancel?.()
             }}
-            className="rounded-full px-3 py-1.5 text-xs text-muted hover:bg-fill hover:text-ink"
+            className="rounded-full px-3 py-1.5 text-xs text-muted max-sm:h-10 max-sm:px-4 hover:bg-fill hover:text-ink"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={!canSend}
-            className="rounded-full bg-accent px-3 py-1.5 text-xs text-accent-ink hover:bg-accent-strong disabled:opacity-70"
+            className="rounded-full bg-accent px-3 py-1.5 text-xs max-sm:h-10 max-sm:px-5 text-accent-ink hover:bg-accent-strong disabled:opacity-70"
           >
             {submitLabel}
           </button>
@@ -116,9 +116,9 @@ function Actions({
   onReply?: () => void
   onDelete?: () => void
 }) {
-  const button = 'inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-muted hover:bg-fill hover:text-ink'
+  const button = 'inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-muted hover:bg-fill hover:text-ink max-sm:h-10 max-sm:min-w-10 max-sm:justify-center'
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-1">
+    <div className="mt-1 flex flex-wrap items-center gap-1 max-sm:-ml-2.5">
       <button type="button" aria-pressed={liked} aria-label="Curtir" onClick={onLike} className={cn(button, liked && 'text-ink')}>
         <ThumbsUp size={14} fill={liked ? 'currentColor' : 'none'} />
         {likes > 0 ? <span>{likes}</span> : null}
@@ -300,7 +300,7 @@ export function LessonComments({
                 ) : null}
 
                 {open ? (
-                  <div className="mt-2 border-l border-line pl-4">{replies.map((reply) => replyBlock(reply, post.id))}</div>
+                  <div className="mt-2 border-l border-line pl-3 max-sm:-ml-6 sm:pl-4">{replies.map((reply) => replyBlock(reply, post.id))}</div>
                 ) : null}
 
                 {!readOnly && replyingTo?.parentId === post.id ? (

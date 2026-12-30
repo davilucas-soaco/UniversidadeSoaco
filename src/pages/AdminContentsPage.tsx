@@ -95,7 +95,7 @@ export function AdminContentsPage() {
         key: 'title',
         header: 'Curso',
         filterValues: (course) => [course.title],
-        className: 'whitespace-nowrap',
+        className: 'md:whitespace-nowrap',
         render: (course) => (
           <div className="flex items-center gap-3">
             <ResolvableCourseCover
@@ -107,9 +107,9 @@ export function AdminContentsPage() {
               compact
               className="h-11 w-20 shrink-0 rounded-lg"
             />
-            <div>
-              <p className="font-display text-sm font-semibold whitespace-nowrap text-ink">{course.title}</p>
-              <p className="text-[11px] whitespace-nowrap text-muted">{course.category}</p>
+            <div className="min-w-0">
+              <p className="font-display text-sm leading-snug font-semibold text-ink md:whitespace-nowrap">{course.title}</p>
+              <p className="text-[11px] text-muted md:whitespace-nowrap">{course.category}</p>
             </div>
           </div>
         ),
@@ -208,6 +208,7 @@ export function AdminContentsPage() {
             <button
               type="button"
               title="Destinar"
+              data-label="Destinar"
               aria-label={`Destinar ${course.title}`}
               onClick={() => setAssigning(course)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
@@ -217,6 +218,7 @@ export function AdminContentsPage() {
             <button
               type="button"
               title="Ver configurações do curso"
+              data-label="Configurar"
               aria-label={`Ver configurações do curso ${course.title}`}
               onClick={() => navigate(`/admin/conteudos/${course.id}/editar`)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
@@ -226,6 +228,7 @@ export function AdminContentsPage() {
             <button
               type="button"
               title="Testar visão aluno"
+              data-label="Simular"
               aria-label={`Testar visão aluno de ${course.title}`}
               onClick={() => navigate(studentPreviewPath(`/aula/${course.id}`, true))}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-ink"
@@ -235,6 +238,7 @@ export function AdminContentsPage() {
             <button
               type="button"
               title="Excluir"
+              data-label="Excluir"
               aria-label={`Excluir ${course.title}`}
               onClick={() => setRemoving(course)}
               className="rounded-lg p-2 text-muted transition hover:bg-fill hover:text-danger"
@@ -249,21 +253,21 @@ export function AdminContentsPage() {
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-col pb-12">
-      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col pb-4 sm:pb-12">
+      <div className="mb-4 flex flex-col justify-between sm:mb-6 gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="font-display text-[11px] font-semibold tracking-widest text-accent uppercase">Governança</p>
-          <h1 className="mt-1 font-display text-[32px] leading-10 font-bold tracking-tight text-ink">
+          <h1 className="mt-1 font-display text-2xl leading-8 font-bold sm:text-[32px] sm:leading-10 tracking-tight text-ink">
             Gestão de conteúdos
           </h1>
           <p className="mt-1 text-sm text-muted">Cadastre os cursos e as trilhas e defina para quem cada um vai.</p>
         </div>
         {tab === 'trilhas' ? (
-          <Button data-tour="admin-trails-new" icon={<Plus size={16} />} onClick={() => navigate('/admin/trilhas/nova')}>
+          <Button data-tour="admin-trails-new" className="max-sm:h-11" icon={<Plus size={16} />} onClick={() => navigate('/admin/trilhas/nova')}>
             Nova trilha
           </Button>
         ) : (
-          <Button data-tour="admin-courses-new" icon={<Plus size={16} />} onClick={() => navigate('/admin/conteudos/novo')}>
+          <Button data-tour="admin-courses-new" className="max-sm:h-11" icon={<Plus size={16} />} onClick={() => navigate('/admin/conteudos/novo')}>
             Novo curso
           </Button>
         )}
@@ -277,7 +281,7 @@ export function AdminContentsPage() {
           { value: 'trilhas', label: 'Trilhas' },
         ]}
         size="md"
-        className="mb-6 self-start"
+        className="mb-4 self-start max-sm:self-stretch sm:mb-6"
       />
 
       {tab === 'trilhas' ? (

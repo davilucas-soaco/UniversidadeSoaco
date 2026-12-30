@@ -5,30 +5,29 @@ import {
   CircleHelp,
   GraduationCap,
   LogOut,
-  Menu,
+  Moon,
+  Sun,
   UserRound,
 } from 'lucide-react'
 import { notifications } from '@/data/activity'
 import { tourForPath } from '@/data/onboarding'
 import { useAuth } from '@/context/AuthContext'
-import { useLayout } from '@/context/LayoutContext'
 import { useOnboarding } from '@/context/OnboardingContext'
 import { useProfile } from '@/context/ProfileContext'
 import { useTheme } from '@/context/ThemeContext'
 import { Avatar } from '@/components/ui/Avatar'
 import { Dropdown, DropdownItem } from '@/components/ui/Dropdown'
-import { IconButton } from '@/components/ui/IconButton'
 import { Tooltip } from '@/components/ui/Tooltip'
-import { HeaderSearch } from '@/components/layout/HeaderSearch'
+import { BrandMark } from '@/components/layout/Brand'
+import { HeaderSearch, HeaderSearchButton } from '@/components/layout/HeaderSearch'
 import SwitchButton from '@/components/kokonutui/switch-button'
 import { firstTwoNames } from '@/lib/format'
 import { cn } from '@/lib/cn'
 
 const toolButtonClass =
-  'soaco-press relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:bg-fill hover:text-ink'
+  'soaco-press relative inline-flex h-11 w-11 items-center sm:h-10 sm:w-10 justify-center rounded-lg text-muted hover:bg-fill hover:text-ink'
 
 export function Header() {
-  const { openMobile } = useLayout()
   const { logout } = useAuth()
   const { start } = useOnboarding()
   const { profile, initials, jobTitle, sector } = useProfile()
@@ -39,39 +38,46 @@ export function Header() {
 
   return (
     <header className="soaco-header-glass z-40 shrink-0">
-      <div className="flex h-20 items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <IconButton label="Abrir menu" className="lg:hidden" onClick={openMobile}>
-          <Menu size={18} />
-        </IconButton>
+      <div className="flex h-16 items-center gap-3 pr-2 pl-4 sm:px-6 lg:h-20 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
+          <BrandMark compact />
+          <p className="font-display text-[11px] leading-tight text-muted md:hidden">
+            Universidade
+            <span className="block text-sm font-bold text-ink">Só Aço</span>
+          </p>
+        </div>
 
         <HeaderSearch className="hidden min-w-0 flex-1 md:block" />
 
-        <div id="tour-header-tools" className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <div className="min-w-0 flex-1 md:hidden">
-            <HeaderSearch />
+        <div id="tour-header-tools" className="ml-auto flex shrink-0 items-center sm:gap-2">
+          <HeaderSearchButton className={cn(toolButtonClass, 'md:hidden')} />
+
+          {/* No celular, tema e tutorial ficam no menu da conta. */}
+          <div className="hidden sm:block">
+            <Tooltip label={isDark ? 'Usar tema claro' : 'Usar tema escuro'} side="bottom-end">
+              <SwitchButton
+                showLabel={false}
+                size="lg"
+                theme={isDark ? 'dark' : 'light'}
+                onThemeChange={setTheme}
+                aria-label={isDark ? 'Usar tema claro' : 'Usar tema escuro'}
+              />
+            </Tooltip>
           </div>
 
-          <Tooltip label={isDark ? 'Usar tema claro' : 'Usar tema escuro'} side="bottom-end">
-            <SwitchButton
-              showLabel={false}
-              size="lg"
-              theme={isDark ? 'dark' : 'light'}
-              onThemeChange={setTheme}
-              aria-label={isDark ? 'Usar tema claro' : 'Usar tema escuro'}
-            />
-          </Tooltip>
-
-          <Tooltip label={`Ver tutorial · ${screenTour.label}`} side="bottom-end">
-            <button
-              id="tour-tutorial"
-              type="button"
-              className={toolButtonClass}
-              aria-label={`Ver tutorial da tela ${screenTour.label}`}
-              onClick={start}
-            >
-              <GraduationCap size={18} strokeWidth={1.8} />
-            </button>
-          </Tooltip>
+          <div className="hidden sm:block">
+            <Tooltip label={`Ver tutorial · ${screenTour.label}`} side="bottom-end">
+              <button
+                id="tour-tutorial"
+                type="button"
+                className={toolButtonClass}
+                aria-label={`Ver tutorial da tela ${screenTour.label}`}
+                onClick={start}
+              >
+                <GraduationCap size={18} strokeWidth={1.8} />
+              </button>
+            </Tooltip>
+          </div>
 
           <Dropdown
             trigger={({ toggle }) => (
@@ -91,7 +97,7 @@ export function Header() {
                 </span>
               ) : null}
             </div>
-            <div className="max-h-80 overflow-y-auto">
+            <div className="max-h-[min(20rem,60dvh)] overflow-y-auto overscroll-contain">
               {notifications.map((item) => (
                 <div key={item.id} className="border-b border-line/70 px-4 py-3 last:border-0">
                   <div className="flex items-start justify-between gap-3">
@@ -111,10 +117,11 @@ export function Header() {
             width="w-72"
             trigger={({ toggle, open }) => (
               <button
+                id="tour-account"
                 type="button"
                 onClick={toggle}
                 className={cn(
-                  'soaco-press flex items-center gap-3 rounded-lg py-1 pr-2 pl-2 text-left hover:bg-fill',
+                  'soaco-press flex h-11 items-center gap-3 rounded-lg px-2 text-left hover:bg-fill sm:h-auto sm:py-1',
                   open && 'bg-fill',
                 )}
                 aria-label="Menu da conta"
@@ -133,14 +140,14 @@ export function Header() {
                   size="md"
                   className="ring-2 ring-[var(--soaco-accent)]/40"
                 />
-                <ChevronDown size={16} className={cn('text-muted transition', open && 'rotate-180')} />
+                <ChevronDown size={16} className={cn('hidden text-muted transition sm:block', open && 'rotate-180')} />
               </button>
             )}
           >
             <div className="border-b border-line px-4 py-3">
               <p className="font-display text-sm font-semibold text-ink">{profile.name}</p>
               <p className="text-xs text-muted">
-                {sector} · {jobTitle}
+                {[sector, jobTitle].filter(Boolean).join(' · ')}
               </p>
             </div>
             <DropdownItem onClick={() => navigate('/perfil')}>
@@ -151,6 +158,16 @@ export function Header() {
               <CircleHelp size={16} />
               Ajuda
             </DropdownItem>
+            <div className="border-t border-line sm:hidden">
+              <DropdownItem onClick={() => setTheme(isDark ? 'light' : 'dark')}>
+                {isDark ? <Sun size={16} /> : <Moon size={16} />}
+                {isDark ? 'Usar tema claro' : 'Usar tema escuro'}
+              </DropdownItem>
+              <DropdownItem onClick={start}>
+                <GraduationCap size={16} />
+                Ver tutorial desta tela
+              </DropdownItem>
+            </div>
             <div className="border-t border-line">
               <DropdownItem
                 danger

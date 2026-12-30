@@ -237,7 +237,7 @@ function UserForm({ user, sectors, classes, onClose, onSubmit }: Omit<UserFormMo
         </p>
       ) : null}
 
-      <div className="mt-2 flex justify-end gap-2">
+      <div className="soaco-actions mt-2 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose} disabled={saving}>
           Cancelar
         </Button>
